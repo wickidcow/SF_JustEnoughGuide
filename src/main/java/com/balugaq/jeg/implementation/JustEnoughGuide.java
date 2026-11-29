@@ -296,7 +296,7 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
      */
     @Override
     public void onEnable() {
-        getLogger().info("Every discovery starts with a guide! | Original JustEnoughGuide by balugaq | Maintained by wickidcow");
+        getLogger().info("✦ 📖 Loading JustEnoughGuide... ✦ | Original JustEnoughGuide by balugaq | Maintained by wickidcow");
         getLogger().info("Report issues: " + getBugTrackerURL());
         rejectedIncompleteRuntime = false;
         try {
