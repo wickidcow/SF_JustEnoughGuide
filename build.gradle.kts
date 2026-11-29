@@ -28,7 +28,7 @@ plugins {
 }
 
 group = "io.github.balugaq"
-version = "2.1.74"
+version = "2.1.75"
 // 2.1.74: JEG guide listener first-join parity and safe partial recipe withdrawals.
 
 repositories {
