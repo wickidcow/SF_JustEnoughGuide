@@ -31,7 +31,11 @@ jobs:
           java -cp build/renderer-test com.balugaq.jeg.utils.GuideRuntimeClassesTest build/renderer-test
 
       - name: Verify first-join guide listener ownership
-        run: python3 scripts/verify_guide_join_listener.py
+        run: |
+          python3 scripts/test_guide_join_listener.py
+          python3 -O scripts/test_guide_join_listener.py
+          python3 scripts/verify_guide_join_listener.py
+          python3 -O scripts/verify_guide_join_listener.py
 
       - name: Build
         run: |

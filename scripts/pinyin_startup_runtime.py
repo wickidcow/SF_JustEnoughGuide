@@ -90,8 +90,14 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
         expected = {"status": "PASS", "jeg_enabled": "true", "pinyin": str(phase == "candidate-on").lower(),
                     "guides_owned": "2", "ordinary_search": "true", "pinyin_search_respects_config": "true",
                     "dictionaries": "20", "class_origin": "candidate", "connected_players": "1" if connected else "0",
-                    "search_coverage": "connected-player" if connected else "native-cache-and-api"}
+                    "search_coverage": "connected-player" if connected else "native-cache-and-api",
+                    "first_join_guide_count": "1" if connected else "not-run",
+                    "first_join_event_count": "1" if connected else "0",
+                    "first_join_new_player": "true" if connected else "not-run"}
         require(all(result.get(key) == value for key, value in expected.items()), "Missing candidate acceptance evidence")
+        marker = f"JEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true"
+        require(log.count("JEG_FIRST_JOIN_GUIDE ") == (1 if connected else 0)
+                and (not connected or log.count(marker) == 1), "Missing or inconsistent native first-join evidence")
         require(int(result.get("shared_chars", "0")) > 100, "OpenCC conversion cache was not initialized")
         require(not attempts and client_exit == (0 if connected else None), "Candidate acquired a runtime dependency or lost its real client")
         for failure in ("JEG_OFFLINE_ACQUISITION_BLOCKED", "Error occurred while enabling", "Error occurred while disabling",

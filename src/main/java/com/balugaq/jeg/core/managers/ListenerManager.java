@@ -39,11 +39,10 @@ import lombok.Getter;
 import org.bukkit.Bukkit;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
-import org.jetbrains.annotations.UnknownNullability;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +59,6 @@ public class ListenerManager extends AbstractManager {
     private final List<Listener> listeners = new ArrayList<>();
 
     private final Plugin plugin;
-    private @UnknownNullability RegisteredListener slimefunGuideListener;
 
     public ListenerManager(Plugin plugin) {
         this.plugin = plugin;
@@ -100,17 +98,8 @@ public class ListenerManager extends AbstractManager {
     @Override
     public void load() {
         registerListeners();
-        // Upstream #117: disable only the default first-join guide giveaway.
-        // Do not unregister Slimefun's actual right-click guide handler:
-        // JEG's guide replacement must not break vanilla Slimefun guide use.
-        for (RegisteredListener rl : PlayerJoinEvent.getHandlerList().getRegisteredListeners()) {
-            if (rl.getListener().getClass().getName().equals("io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunGuideListener")) {
-                slimefunGuideListener = rl;
-                PlayerJoinEvent.getHandlerList().unregister(rl);
-                PlayerJoinEvent.getHandlerList().bake();
-                break;
-            }
-        }
+        // Slimefun owns first-join guide delivery. JEG replaces guide rendering,
+        // so the core join and right-click listeners must remain registered.
     }
 
     private void registerListeners() {
@@ -122,13 +111,17 @@ public class ListenerManager extends AbstractManager {
     @Override
     public void unload() {
         unregisterListeners();
-        if (slimefunGuideListener != null) {
-            // Restore to the same handler list we removed from. Upstream did
-            // not update this line when changing the listener type in #117.
-            PlayerJoinEvent.getHandlerList().register(slimefunGuideListener);
-            PlayerJoinEvent.getHandlerList().bake();
-            slimefunGuideListener = null;
-        }
+    }
+
+    /**
+     * Retains binary compatibility with the former Lombok-generated accessor.
+     *
+     * @return always {@code null}; Slimefun retains its own join listener
+     * @deprecated JEG no longer stores or replaces Slimefun's join listener.
+     */
+    @Deprecated(since = "2.1.76")
+    public @Nullable RegisteredListener getSlimefunGuideListener() {
+        return null;
     }
 
     private void unregisterListeners() {
