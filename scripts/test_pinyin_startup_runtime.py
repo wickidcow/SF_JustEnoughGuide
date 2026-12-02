@@ -12,8 +12,10 @@ class PinyinEvidenceTest(unittest.TestCase):
                   "ordinary_search": "true", "pinyin_search_respects_config": "true",
                   "dictionaries": "20", "class_origin": "candidate", "connected_players": "1",
                   "search_coverage": "connected-player",
+                  "first_join_guide_count": "1", "first_join_event_count": "1", "first_join_new_player": "true",
                   "shared_chars": "1000"}
-        log = f"Done (1s)!\nJEG_PINYIN_PROBE_PASS phase={phase}\nStopping server\n"
+        log = (f"Done (1s)!\nJEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true\n"
+               f"JEG_PINYIN_PROBE_PASS phase={phase}\nStopping server\n")
         return [phase, result, log, [], True, 0, 0, [], {"status": "PASS", "phase": phase, "server_stopping": "true"}]
 
     def control(self):
@@ -56,11 +58,40 @@ class PinyinEvidenceTest(unittest.TestCase):
         arguments = self.candidate()
         with self.assertRaises(RuntimeError):
             validate_phase(*arguments, minecraft="26.3")
-        arguments[1].update(connected_players="0", search_coverage="native-cache-and-api")
+        arguments[1].update(connected_players="0", search_coverage="native-cache-and-api",
+                            first_join_guide_count="not-run", first_join_event_count="0", first_join_new_player="not-run")
+        arguments[2] = "\n".join(line for line in arguments[2].splitlines() if "JEG_FIRST_JOIN_GUIDE " not in line)
         arguments[6] = None
         validate_phase(*arguments, minecraft="26.3")
         with self.assertRaises(RuntimeError):
             validate_phase(*arguments, minecraft="26.2")
+
+    def test_first_join_missing_duplicate_and_malformed_handout_counts_are_refused(self):
+        for minecraft in ("1.21.11", "26.2"):
+            for phase in ("candidate-off", "candidate-on"):
+                for count in (None, "0", "2", "-1", "01", "true", "not-run", 1):
+                    arguments = self.candidate(phase)
+                    arguments[1]["first_join_guide_count"] = count
+                    with self.subTest(minecraft=minecraft, phase=phase, count=count), self.assertRaises(RuntimeError):
+                        validate_phase(*arguments, minecraft=minecraft)
+
+    def test_first_join_requires_one_actual_fresh_player_event(self):
+        for key, values in (("first_join_event_count", ("0", "2", "not-run")),
+                            ("first_join_new_player", ("false", "not-run"))):
+            for value in values:
+                arguments = self.candidate()
+                arguments[1][key] = value
+                with self.subTest(key=key, value=value), self.assertRaises(RuntimeError):
+                    validate_phase(*arguments)
+
+    def test_first_join_receipt_cannot_disagree_with_native_log(self):
+        marker = "JEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase=candidate-off count=1 events=1 new_player=true"
+        for replacement in ("", marker + "\n" + marker, marker.replace("count=1", "count=0"),
+                            marker.replace("JEGPinyinBot", "AnotherPlayer"), marker.replace("candidate-off", "candidate-on")):
+            arguments = self.candidate()
+            arguments[2] = arguments[2].replace(marker, replacement)
+            with self.subTest(replacement=replacement), self.assertRaises(RuntimeError):
+                validate_phase(*arguments)
 
     def test_unarmed_cached_or_aborted_run_cannot_pass(self):
         for index, value in ((4, False), (5, 1), (6, 1), (7, ["plugins/JustEnoughGuide/lib/pinyin.jar"])):

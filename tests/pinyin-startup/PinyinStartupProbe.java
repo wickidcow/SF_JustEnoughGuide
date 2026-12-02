@@ -5,6 +5,7 @@ import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
+import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideImplementation;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
@@ -29,22 +30,29 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 /** Real-server fixture; only core, JEG and this probe are installed in its fresh world. */
-public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddon {
+public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddon, Listener {
     private static final String SEARCH = "com.balugaq.jeg.api.groups.SearchGroup";
     private static final String STYLE = "com.github.houbb.pinyin.constant.enums.PinyinStyleEnum";
     private SlimefunItem chineseItem;
     private String phase;
     private boolean started;
+    private int fixtureJoinEvents;
+    private boolean fixtureFirstJoin;
 
     @Override
     public void onEnable() {
         require("disposable-only".equals(System.getProperty("jeg.pinyin.probe")), "Missing fixture authorization");
+        Bukkit.getPluginManager().registerEvents(this, this);
         Plugin jeg = Bukkit.getPluginManager().getPlugin("JustEnoughGuide");
         if (jeg != null && jeg.isEnabled()) {
             // This item exists only in the disposable test plugin, so actual
@@ -56,6 +64,14 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     new SlimefunItemStack("JEG_PINYIN_FIXTURE", Material.PAPER, "中国"),
                     RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
             chineseItem.register(this);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onFixtureJoin(PlayerJoinEvent event) {
+        if (event.getPlayer().getName().equals("JEGPinyinBot")) {
+            fixtureJoinEvents++;
+            fixtureFirstJoin = !event.getPlayer().hasPlayedBefore();
         }
     }
 
@@ -135,10 +151,21 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
     private void verifyCandidate(Plugin jeg, Class<?> search, SlimefunItem motor) throws Exception {
         boolean connectedLane = !Bukkit.getMinecraftVersion().equals("26.3");
         Player player = Bukkit.getPlayerExact("JEGPinyinBot");
+        int firstJoinGuideCount = -1;
         if (connectedLane) {
             require(player != null && player.isOnline() && Bukkit.getOnlinePlayers().size() == 1, "Real connected fixture player required");
+            require(fixtureJoinEvents == 1 && fixtureFirstJoin, "Exactly one real first-join event is required");
+            require(Slimefun.getCfg().getBoolean("guide.receive-on-first-join")
+                    && Slimefun.getWorldSettingsService().isWorldEnabled(player.getWorld()),
+                    "The fresh fixture player must be eligible for core guide delivery");
+            // Check before any guide command or search operation can give this player an item.
+            firstJoinGuideCount = countGuides(player);
+            require(firstJoinGuideCount == 1, "Expected exactly one first-join guide, found " + firstJoinGuideCount);
+            getLogger().info("JEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase=" + phase
+                    + " count=1 events=1 new_player=true");
         } else {
             require(Bukkit.getOnlinePlayers().isEmpty(), "Milestone cache/API lane must not claim a connected player");
+            require(fixtureJoinEvents == 0, "Milestone cache/API lane must not claim a native join event");
         }
         boolean pinyin = phase.equals("candidate-on");
         ClassLoader loader = jeg.getClass().getClassLoader();
@@ -210,7 +237,22 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                 + "\nguides_owned=2\nordinary_search=true\npinyin_search_respects_config=true\n"
                 + "shared_chars=" + shared.size() + "\ndictionaries=20\nclass_origin=candidate\nconnected_players="
                 + (connectedLane ? "1" : "0") + "\nsearch_coverage="
-                + (connectedLane ? "connected-player" : "native-cache-and-api") + "\n");
+                + (connectedLane ? "connected-player" : "native-cache-and-api")
+                + "\nfirst_join_guide_count=" + (connectedLane ? firstJoinGuideCount : "not-run")
+                + "\nfirst_join_event_count=" + fixtureJoinEvents
+                + "\nfirst_join_new_player=" + (connectedLane ? "true" : "not-run") + "\n");
+    }
+
+    private static int countGuides(Player player) {
+        int count = 0;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (item != null && !item.getType().isAir()) {
+                ItemStack single = item.clone();
+                single.setAmount(1);
+                if (SlimefunGuide.isGuideItem(single)) count += item.getAmount();
+            }
+        }
+        return count;
     }
 
     private List<?> results(Class<?> search, SlimefunGuideImplementation guide, Player player, String term, boolean pinyin) throws Exception {

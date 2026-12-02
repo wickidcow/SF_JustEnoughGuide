@@ -8,13 +8,13 @@ It keeps the familiar JEG experience while integrating the hardened guide, diagn
 
 Use the latest GitHub release from this repository.
 
-Current release artifact:
+Version 2.1.76 builds the canonical addon artifact:
 
 ```
-SF_JustEnoughGuide2.1.64.jar
+SF_JustEnoughGuide2.1.76.jar
 ```
 
-The plugin/release version is **2.1.64**. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle.
+Check GitHub Releases for publication status; a source branch or CI artifact is not an official release. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle. See the [2.1.76 release notes](docs/releases/2.1.76.md) for the first-join guide ownership fix.
 
 ## Requirements
 
@@ -51,6 +51,8 @@ When used with Slimefun Legacy, JEG can expose:
 - safe machine-input filling through Slimefun Legacy's transaction, protection, region-thread, and rollback checks
 
 Slimefun Legacy keeps those safety services in core even when its former native Enhanced Guide UI is disabled.
+
+Slimefun core also owns `guide.receive-on-first-join`. JEG keeps core's join and right-click listeners registered and supplies no second first-join giveaway. Core's existing world, first-join and inventory rules continue to apply.
 
 ## Migration
 

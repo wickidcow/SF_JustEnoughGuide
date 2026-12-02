@@ -28,8 +28,8 @@ plugins {
 }
 
 group = "io.github.balugaq"
-version = "2.1.75"
-// 2.1.74: JEG guide listener first-join parity and safe partial recipe withdrawals.
+version = "2.1.76"
+// 2.1.76: Keep first-join guide delivery owned by Slimefun core (issue #29).
 
 repositories {
     mavenCentral()
