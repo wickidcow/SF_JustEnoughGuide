@@ -13,9 +13,10 @@ class PinyinEvidenceTest(unittest.TestCase):
                   "dictionaries": "20", "class_origin": "candidate", "connected_players": "1",
                   "search_coverage": "connected-player",
                   "first_join_guide_count": "1", "first_join_event_count": "1", "first_join_new_player": "true",
-                  "shared_chars": "1000"}
+                  "shared_chars": "1000", "search_provider_owner": "true",
+                  "search_rebuild_generation": "true", "search_runtime_extra": "true"}
         log = (f"Done (1s)!\nJEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true\n"
-               f"JEG_PINYIN_PROBE_PASS phase={phase}\nStopping server\n")
+               f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}\nJEG_PINYIN_PROBE_PASS phase={phase}\nStopping server\n")
         return [phase, result, log, [], True, 0, 0, [], {"status": "PASS", "phase": phase, "server_stopping": "true"}]
 
     def control(self):
@@ -41,6 +42,21 @@ class PinyinEvidenceTest(unittest.TestCase):
                         arguments[1][field] = replacement
                     with self.assertRaises((RuntimeError, ValueError)):
                         validate_phase(*arguments)
+
+    def test_search_index_owner_marker_is_required_and_unique(self):
+        marker = "JEG_SEARCH_INDEX_OWNER PASS phase=candidate-off"
+        for replacement in ("", marker + "\n" + marker, marker.replace("PASS", "FAIL")):
+            arguments = self.candidate()
+            arguments[2] = arguments[2].replace(marker, replacement)
+            with self.subTest(replacement=replacement), self.assertRaises(RuntimeError):
+                validate_phase(*arguments)
+
+    def test_search_index_failure_after_probe_is_not_allowed(self):
+        for message in ("Search index initialization failed", "Search index rebuild failed"):
+            arguments = self.candidate()
+            arguments[2] += message + "\n"
+            with self.subTest(message=message), self.assertRaises(RuntimeError):
+                validate_phase(*arguments)
 
     def test_candidate_acquisition_is_not_an_allowed_warning(self):
         arguments = self.candidate()

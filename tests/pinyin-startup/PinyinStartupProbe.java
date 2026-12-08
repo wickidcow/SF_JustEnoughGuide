@@ -9,6 +9,7 @@ import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuide;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideImplementation;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import io.github.thebusybiscuit.slimefun4.core.multiblocks.MultiBlockMachine;
 import java.net.JarURLConnection;
 import java.net.URL;
 import java.nio.file.Files;
@@ -22,10 +23,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
@@ -43,7 +47,13 @@ import org.bukkit.scheduler.BukkitRunnable;
 public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddon, Listener {
     private static final String SEARCH = "com.balugaq.jeg.api.groups.SearchGroup";
     private static final String STYLE = "com.github.houbb.pinyin.constant.enums.PinyinStyleEnum";
+    private static final String SEARCH_LOADER = "com.balugaq.jeg.api.SearchGroupLoader";
+    private static final String OUTPUT_NAME = "jeg native search provider output";
+    private static final String RUNTIME_EXTRA = "jeg runtime extra search name";
     private SlimefunItem chineseItem;
+    private SlimefunItem providerMachine;
+    private final AtomicInteger providerCalls = new AtomicInteger();
+    private final AtomicInteger invalidProviderCalls = new AtomicInteger();
     private String phase;
     private boolean started;
     private int fixtureJoinEvents;
@@ -64,6 +74,35 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     new SlimefunItemStack("JEG_PINYIN_FIXTURE", Material.PAPER, "中国"),
                     RecipeType.ENHANCED_CRAFTING_TABLE, recipe);
             chineseItem.register(this);
+
+            ItemStack[] structure = new ItemStack[9];
+            structure[4] = new ItemStack(Material.IRON_BLOCK);
+            ItemStack output = new ItemStack(Material.PAPER);
+            var meta = output.getItemMeta();
+            meta.setDisplayName(OUTPUT_NAME);
+            output.setItemMeta(meta);
+            providerMachine = new MultiBlockMachine(group,
+                    new SlimefunItemStack("JEG_NATIVE_SEARCH_PROVIDER", Material.IRON_BLOCK, "JEG Native Provider"),
+                    structure, new ItemStack[] {new ItemStack(Material.STICK), output}, BlockFace.SELF) {
+                @Override
+                public List<ItemStack> getDisplayRecipes() {
+                    boolean searchProviderCall = StackWalker.getInstance().walk(frames -> frames
+                            .anyMatch(frame -> frame.getClassName().startsWith(SEARCH_LOADER)));
+                    if (searchProviderCall) {
+                        providerCalls.incrementAndGet();
+                        if (!Bukkit.isPrimaryThread() || !PinyinStartupProbe.this.isEnabled()) {
+                            invalidProviderCalls.incrementAndGet();
+                        }
+                    }
+                    return super.getDisplayRecipes();
+                }
+
+                @Override
+                public void onInteract(Player player, Block block) {
+                    // The disposable fixture is never a placed machine.
+                }
+            };
+            providerMachine.register(this);
         }
     }
 
@@ -117,25 +156,55 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     "Candidate JEG is not enabled at the expected version");
             require(chineseItem != null && SlimefunItem.getById("JEG_PINYIN_FIXTURE") == chineseItem,
                     "Native search fixture item is not registered");
+            require(providerMachine != null && SlimefunItem.getById("JEG_NATIVE_SEARCH_PROVIDER") == providerMachine,
+                    "Native search provider is not registered");
             Class<?> search = Class.forName(SEARCH, true, jeg.getClass().getClassLoader());
             search.getMethod("load").invoke(null);
             SlimefunItem motor = SlimefunItem.getById("ELECTRIC_MOTOR");
             require(motor != null, "Expected real core item is missing");
+            Class<?> indexLoader = Class.forName(SEARCH_LOADER, true, jeg.getClass().getClassLoader());
+            var snapshot = indexLoader.getMethod("snapshot");
+            var rebuild = indexLoader.getMethod("load");
+            var directDisplayMatch = indexLoader.getMethod("matchesCurrentDisplayName", String.class, String.class);
             new BukkitRunnable() {
                 private int polls;
+                private Object firstGeneration;
+                private int initialProviderCalls;
                 @Override
                 public void run() {
                     try {
                         Collection<?> available = (Collection<?>) search.getField("AVAILABLE_ITEMS").get(null);
                         Map<?, ?> cache = (Map<?, ?>) search.getField("KEYWORD_CACHE").get(null);
                         Object entries = cache.get('m');
-                        if (available.contains(motor) && available.contains(chineseItem)
-                                && entries instanceof Collection<?> matching && matching.contains(motor)) {
+                        Map<?, ?> names = (Map<?, ?>) search.getField("DISPLAY_ITEM_NAMES_CACHE").get(null);
+                        Object outputNames = names.get(providerMachine.getId());
+                        boolean ready = available.contains(motor) && available.contains(chineseItem)
+                                && available.contains(providerMachine)
+                                && entries instanceof Collection<?> matching && matching.contains(motor)
+                                && outputNames instanceof Collection<?> outputs && outputs.contains(OUTPUT_NAME);
+                        Object current = snapshot.invoke(null);
+                        require(invalidProviderCalls.get() == 0, "Search called a live recipe provider off-owner or after disable");
+                        if (ready && firstGeneration == null) {
+                            require(providerCalls.get() > 0, "Search never invoked the native recipe provider");
+                            firstGeneration = current;
+                            initialProviderCalls = providerCalls.get();
+                            addRuntimeSearchName(search);
+                            rebuild.invoke(null);
+                            rebuild.invoke(null);
+                            require(snapshot.invoke(null) == firstGeneration,
+                                    "A pending rebuild replaced the complete published generation");
+                        } else if (ready && firstGeneration != null && current != firstGeneration) {
+                            require(providerCalls.get() > initialProviderCalls, "New generation never called the provider");
+                            require(Boolean.TRUE.equals(directDisplayMatch.invoke(null, providerMachine.getId(), OUTPUT_NAME)),
+                                    "Native output disappeared after rebuild");
+                            require(Boolean.TRUE.equals(directDisplayMatch.invoke(null, providerMachine.getId(), RUNTIME_EXTRA)),
+                                    "Runtime search contribution disappeared after rebuild");
                             cancel();
+                            getLogger().info("JEG_SEARCH_INDEX_OWNER PASS phase=" + phase);
                             verifyCandidate(jeg, search, motor);
-                        } else {
-                            require(++polls <= 120, "Actual JEG search caches never became ready");
+                            return;
                         }
+                        require(++polls <= 140, "Actual JEG search generations never became ready");
                     } catch (Throwable failure) {
                         cancel();
                         fail(failure);
@@ -146,6 +215,12 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
             fail(failure);
         }
         return true;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addRuntimeSearchName(Class<?> search) throws Exception {
+        Map<String, Set<String>> special = (Map<String, Set<String>>) search.getField("SPECIAL_CACHE").get(null);
+        special.computeIfAbsent(providerMachine.getId(), id -> new java.util.HashSet<>()).add(RUNTIME_EXTRA);
     }
 
     private void verifyCandidate(Plugin jeg, Class<?> search, SlimefunItem motor) throws Exception {
@@ -215,6 +290,10 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                 require(results(search, guide, player, "中国", pinyin).contains(chineseItem), "Actual Chinese-name search failed");
                 require(results(search, guide, player, "zg", pinyin).contains(chineseItem) == pinyin,
                         "Actual Pinyin search did not respect opt-in configuration");
+                require(results(search, guide, player, "%" + OUTPUT_NAME, pinyin).contains(providerMachine),
+                        "Native display-name search lost the provider");
+                require(results(search, guide, player, "%" + RUNTIME_EXTRA, pinyin).contains(providerMachine),
+                        "Native display-name search lost the runtime contribution");
             } else {
                 // No pinned protocol-777 client is available. This lane proves
                 // the actual native cache and API, without claiming GUI/player coverage.
@@ -235,6 +314,7 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
         require(Files.size(Path.of("acquisition-attempts.txt")) == 0, "Candidate still attempted optional library acquisition");
         result("PASS", "jeg_enabled=true\npinyin=" + pinyin
                 + "\nguides_owned=2\nordinary_search=true\npinyin_search_respects_config=true\n"
+                + "search_provider_owner=true\nsearch_rebuild_generation=true\nsearch_runtime_extra=true\n"
                 + "shared_chars=" + shared.size() + "\ndictionaries=20\nclass_origin=candidate\nconnected_players="
                 + (connectedLane ? "1" : "0") + "\nsearch_coverage="
                 + (connectedLane ? "connected-player" : "native-cache-and-api")
