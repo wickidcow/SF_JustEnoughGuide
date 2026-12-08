@@ -70,7 +70,7 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         new Char2ObjectOpenHashMap<>(); // fast path for by item name
     public static final Char2ObjectOpenHashMap<Set<SlimefunItem>> DISPLAY_RECIPES_CACHE =
         new Char2ObjectOpenHashMap<>(); // fast path for by display item name
-    public static final Map<String, Set<String>> SPECIAL_CACHE = new HashMap<>();
+    public static final Map<String, Set<String>> SPECIAL_CACHE = new ConcurrentHashMap<>();
     /**
      * Pre-built cache of display item names per Slimefun item ID.
      * Populated once during {@link #load()} alongside CACHE2.
@@ -96,7 +96,7 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         DISPLAY_RECIPES_CACHE.defaultReturnValue(null);
     }
 
-    public static boolean LOADED = false;
+    public static volatile boolean LOADED = false;
 
     public final SlimefunGuideImplementation implementation;
     public final Player player;
@@ -249,12 +249,12 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
     /**
      * Initializes the search group by populating caches and preparing data.
      */
-    public static void load() {
+    public static synchronized void load() {
         if (LOADED) return;
 
         LOADED = true;
         Debug.debug("Initializing Search Group...");
-        JustEnoughGuide.runLaterAsync(SearchGroupLoader::load, 3L);
+        SearchGroupLoader.load();
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
@@ -436,21 +436,29 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
 
         searchTerm = FilterType.quoteFlags(searchTerm.trim());
 
+        SearchGroupLoader.IndexSnapshot index = filters.containsKey(FilterType.BY_DISPLAY_ITEM_NAME)
+            ? SearchGroupLoader.snapshotForDisplaySearch() : SearchGroupLoader.snapshot();
         Set<SlimefunItem> result = new HashSet<>(36 * 4);
         // The unfiltered items
-        Set<SlimefunItem> items = new HashSet<>(AVAILABLE_ITEMS.stream()
+        Set<SlimefunItem> items = new HashSet<>(index.available().stream()
             .filter(item -> item.getItemGroup().isAccessible(player))
             .toList());
 
         if (!searchTerm.isBlank()) {
-            result.addAll(matchItems(searchTerm, KEYWORD_CACHE));
-            result.addAll(matchItems(searchTerm, DISPLAY_RECIPES_CACHE));
+            result.addAll(matchItems(searchTerm, index.keywords()));
+            result.addAll(matchItems(searchTerm, index.displayRecipes()));
         }
 
         // Filter items
         if (!filters.isEmpty()) {
             for (Map.Entry<FilterType, String> entry : filters.entrySet()) {
-                items = filterItems(entry.getKey(), entry.getValue(), pinyin, items);
+                String value = entry.getValue().toLowerCase(Locale.ROOT);
+                FilterType type = entry.getKey();
+                items = items.stream()
+                    .filter(item -> type == FilterType.BY_DISPLAY_ITEM_NAME
+                        ? SearchGroupLoader.matchesDisplayName(item.getId(), value, index)
+                        : type.getFilter().apply(player, item, value, pinyin))
+                    .collect(Collectors.toSet());
             }
 
             result.addAll(items);
