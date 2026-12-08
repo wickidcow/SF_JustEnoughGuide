@@ -17,6 +17,7 @@
 
 package com.balugaq.jeg.api.objects.enums;
 
+import com.balugaq.jeg.api.SearchGroupLoader;
 import com.balugaq.jeg.api.groups.SearchGroup;
 import com.balugaq.jeg.api.objects.collection.Pair;
 import com.balugaq.jeg.utils.LocalHelper;
@@ -76,34 +77,8 @@ public enum FilterType {
 
         return SearchGroup.isSearchFilterApplicable(recipeTypeIcon, filterValue, false);
     }),
-    BY_DISPLAY_ITEM_NAME(Set.of(Flag.prefix("%"), Flag.suffix("能产")), (player, item, filterValue, pinyin) -> {
-        // ignore pinyin here, since it lags much more if pinyin is applied.
-
-        // Use the pre-built name cache populated during SearchGroup.init().
-        // This avoids calling getDisplayRecipes() at search time, which would
-        // clone SlimefunItemStacks, construct CraftMetaSkull/CraftPlayerProfile
-        // objects, and ultimately fire Mojang sessionserver HTTP requests.
-        List<String> cached = SearchGroup.DISPLAY_ITEM_NAMES_CACHE.get(item.getId());
-        if (cached != null) {
-            for (String name : cached) {
-                if (SearchGroup.isSearchFilterApplicable(name, filterValue, false)) return true;
-            }
-        }
-
-        // SPECIAL_CACHE: addons may register extra searchable strings at runtime.
-        String id = item.getId();
-
-        Set<String> cache = SearchGroup.SPECIAL_CACHE.get(id);
-        if (cache != null) {
-            for (String s : cache) {
-                if (SearchGroup.isSearchFilterApplicable(s, filterValue, false)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }),
+    BY_DISPLAY_ITEM_NAME(Set.of(Flag.prefix("%"), Flag.suffix("能产")), (player, item, filterValue, pinyin) ->
+        SearchGroupLoader.matchesCurrentDisplayName(item.getId(), filterValue)),
     BY_ADDON_NAME(Flag.prefix("@"), (player, item, filterValue, pinyin) -> {
         SlimefunAddon addon = item.getAddon();
         String localAddonName = LocalHelper.getAddonName(addon, item.getId()).toLowerCase(Locale.ROOT);

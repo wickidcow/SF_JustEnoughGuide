@@ -29,6 +29,18 @@ jobs:
           javac --release 21 -Xlint:all -Werror -d build/version-parser-test src/main/java/com/balugaq/jeg/utils/MinecraftReleaseVersion.java tests/MinecraftReleaseVersionTest.java
           java -cp build/version-parser-test com.balugaq.jeg.utils.MinecraftReleaseVersionTest
 
+      - name: Search index lifecycle regression
+        run: |
+          mkdir -p build/search-index-test
+          javac --release 21 -Xlint:all -Werror -d build/search-index-test src/main/java/com/balugaq/jeg/api/SearchIndexLifecycle.java tests/SearchIndexLifecycleTest.java
+          java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexLifecycleTest
+          javac --release 21 -Xlint:all -Werror -d build/search-index-test src/main/java/com/balugaq/jeg/api/SearchIndexDictionary.java tests/SearchIndexDictionaryTest.java
+          java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexDictionaryTest
+          javac --release 21 -Xlint:all -Werror -d build/search-index-test tests/pinyin-startup/PinyinStartupProbeShutdownWitness.java tests/PinyinStartupProbeShutdownWitnessTest.java
+          java -cp build/search-index-test io.github.wickidcow.jegtest.PinyinStartupProbeShutdownWitnessTest
+          python3 scripts/test_pinyin_shutdown_witness.py
+          python3 -O scripts/test_pinyin_shutdown_witness.py
+
       - name: Guide renderer regression tests
         run: |
           python3 scripts/test_guide_runtime_jar.py

@@ -21,6 +21,7 @@ import com.balugaq.jeg.api.CustomGroupConfigurations;
 import com.balugaq.jeg.api.cost.please_set_cer_patch_to_false_in_config_when_you_see_this.CERCalculator;
 import com.balugaq.jeg.api.cost.please_set_cer_patch_to_false_in_config_when_you_see_this.ValueTable;
 import com.balugaq.jeg.api.editor.GroupResorter;
+import com.balugaq.jeg.api.SearchGroupLoader;
 import com.balugaq.jeg.api.groups.SearchGroup;
 import com.balugaq.jeg.api.multiblock.MultiBlockBuilder;
 import com.balugaq.jeg.api.patches.JEGGuideSettings;
@@ -384,6 +385,8 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
         this.rtsBackpackManager.load();
 
         setupServerUUID();
+        SearchGroupLoader.open();
+        SearchGroup.LOADED = false;
         SearchGroup.load();
         GroupResorter.load();
         SpecialMenuProvider.load();
@@ -403,6 +406,7 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
     }
 
     public void unloadInternal() {
+        SearchGroupLoader.retire();
         CustomGroupConfigurations.unload();
         GroupResorter.rollback();
 

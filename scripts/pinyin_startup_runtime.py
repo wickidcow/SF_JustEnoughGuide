@@ -15,6 +15,8 @@ import time
 import urllib.request
 import zipfile
 
+from pinyin_shutdown_witness import validate_shutdown
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE_URL = "https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.75/Slimefun-Legacy4.1.75.jar"
 CORE_SHA = "206cd1e54e81bf7d3968b2b2a4bd698f1271dca9dd474f2aebf4a7a195c1b060"
@@ -74,8 +76,8 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
     require(armed, "Acquisition blocker never armed")
     require(server_exit == 0, "Server did not shut down normally")
     require(not cached_jars, "A populated JEG runtime library cache masked the test")
-    require('Done (' in log and shutdown == {"status": "PASS", "phase": phase, "server_stopping": "true"},
-            "Incomplete native lifecycle")
+    require('Done (' in log, "Incomplete native lifecycle")
+    validate_shutdown(phase, shutdown, log)
     require("JEG_PINYIN_PROBE_FAIL" not in log, "Native probe reported a failure")
     if phase == "control":
         require(result.get("status") == "CONTROL_REPRODUCED" and result.get("jeg_enabled") == "false",
@@ -93,8 +95,11 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
                     "search_coverage": "connected-player" if connected else "native-cache-and-api",
                     "first_join_guide_count": "1" if connected else "not-run",
                     "first_join_event_count": "1" if connected else "0",
-                    "first_join_new_player": "true" if connected else "not-run"}
+                    "first_join_new_player": "true" if connected else "not-run",
+                    "search_provider_owner": "true", "search_rebuild_generation": "true", "search_runtime_extra": "true"}
         require(all(result.get(key) == value for key, value in expected.items()), "Missing candidate acceptance evidence")
+        require(log.count("JEG_SEARCH_INDEX_OWNER ") == 1 and log.count(f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}") == 1,
+                "Missing or inconsistent native search-index evidence")
         marker = f"JEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true"
         require(log.count("JEG_FIRST_JOIN_GUIDE ") == (1 if connected else 0)
                 and (not connected or log.count(marker) == 1), "Missing or inconsistent native first-join evidence")
@@ -104,7 +109,8 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
                         "NoClassDefFoundError", "ClassNotFoundException", "NoSuchMethodError", "ExceptionInInitializerError",
                         "AbstractMethodError", "NoSuchFieldError", "IncompatibleClassChangeError", "UnsupportedClassVersionError",
                         "BootstrapMethodError", "LinkageError", "Could not pass event", "Encountered an unexpected exception",
-                        "The server has not responded for", "Considering it to be crashed"):
+                        "The server has not responded for", "Considering it to be crashed",
+                        "Search index initialization failed", "Search index rebuild failed"):
             require(failure not in log, f"Candidate runtime error: {failure}")
         require(re.search(r"Task #\d+ for .* generated an exception|Exception in thread \"(?:Server thread|Craft Scheduler Thread)", log) is None,
                 "Candidate event/scheduler failure after acceptance")
@@ -203,8 +209,23 @@ def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[st
                 client.stdin.write("quit\n")
                 client.stdin.flush()
                 client.wait(timeout=20)
-            process.stdin.write("stop\n")
-            process.stdin.flush()
+            # Preserve the normal acceptance result; a successful candidate must
+            # also prove that a real stop is queued while its new provider scan is entered.
+            normal_result = parse_result((server / "probe-result.txt").read_text())
+            if phase != "control" and normal_result.get("status") == "PASS":
+                process.stdin.write("pinyinprobe shutdown-scan\n")
+                process.stdin.flush()
+                entered = server / "probe-shutdown-scan-entered.txt"
+                wait_for(process, entered.exists, 90, "Pending provider scan did not enter")
+                require(entered.read_text() == "entered\n", "Invalid pending provider marker")
+                process.stdin.write("stop\n")
+                process.stdin.flush()
+                temporary = server / "probe-shutdown-scan-stop-queued.tmp"
+                temporary.write_text("stop-queued\n")
+                temporary.replace(server / "probe-shutdown-scan-stop-queued.txt")
+            else:
+                process.stdin.write("stop\n")
+                process.stdin.flush()
             process.wait(timeout=90)
         finally:
             stop(client)
