@@ -270,7 +270,7 @@ public class SearchGroupLoader {
     /** Private generation-local builder. No live addon provider runs on an async worker. */
     private static final class Build {
         private static final int MAX_OPERATIONS = 32;
-        private static final long BUDGET_NANOS = 3_000_000L;
+        private static final long BUDGET_NANOS = SearchIndexDictionary.BUDGET_NANOS;
         private final JustEnoughGuide owner;
         private final SearchIndexLifecycle.Token token;
         private final Timer timer = Timer.start();
@@ -306,11 +306,25 @@ public class SearchGroupLoader {
             if (!live(owner, token)) return;
             try {
                 long start = System.nanoTime();
-                for (int count = 0; count < MAX_OPERATIONS && live(owner, token); count++) {
-                    if (count != 0 && System.nanoTime() - start >= BUDGET_NANOS) break;
-                    if (!advance()) {
+                if (sharedChars != null) {
+                    if (shareIndex == sharedChars.size()) {
                         if (live(owner, token)) publish(this);
                         return;
+                    }
+                    // No live recipe providers are called by this phase. Retain the
+                    // elapsed-time guard without spending a provider-operation slot
+                    // on each detached character dictionary entry.
+                    shareIndex = SearchIndexDictionary.advance(keyword, display, sharedChars, shareIndex,
+                        start, System::nanoTime, () -> live(owner, token));
+                } else {
+                    for (int count = 0; count < MAX_OPERATIONS && live(owner, token); count++) {
+                        if (count != 0 && System.nanoTime() - start >= BUDGET_NANOS) break;
+                        if (!advance()) {
+                            if (live(owner, token)) {
+                                sharedChars = new ArrayList<>(JustEnoughGuide.getConfigManager().getSharedChars());
+                            }
+                            break;
+                        }
                     }
                 }
                 if (live(owner, token)) JustEnoughGuide.runLater(this::step, 1L);
@@ -347,13 +361,6 @@ public class SearchGroupLoader {
                     enabled.remove(item);
                     special.remove(item.getId());
                 }
-                return true;
-            }
-            if (sharedChars == null) sharedChars = new ArrayList<>(JustEnoughGuide.getConfigManager().getSharedChars());
-            if (shareIndex < sharedChars.size()) {
-                String chars = sharedChars.get(shareIndex++);
-                shareCache(keyword, chars);
-                shareCache(display, chars);
                 return true;
             }
             return false;
@@ -765,24 +772,5 @@ public class SearchGroupLoader {
             return displayRecipes;
         }
 
-        private static void shareCache(Map<Character, Set<SlimefunItem>> cache, String s) {
-            // 收集所有关联的 SlimefunItem
-            Set<SlimefunItem> allItems = new HashSet<>();
-            List<Character> foundChars = new ArrayList<>();
-
-            for (char c : s.toCharArray()) {
-                Set<SlimefunItem> set = cache.get(c);
-                if (set != null && !set.isEmpty()) {
-                    foundChars.add(c);
-                    allItems.addAll(set);
-                }
-            }
-
-            // 所有字符共享同一个 Set 引用
-            if (foundChars.isEmpty()) return;
-            for (char c : foundChars) {
-                cache.put(c, allItems);  // 直接覆盖，共享同一个对象
-            }
-        }
     }
 }

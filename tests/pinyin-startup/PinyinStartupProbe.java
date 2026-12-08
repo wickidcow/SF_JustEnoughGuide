@@ -204,7 +204,11 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                             verifyCandidate(jeg, search, motor);
                             return;
                         }
-                        require(++polls <= 140, "Actual JEG search generations never became ready");
+                        require(++polls <= 140, "Actual JEG search generations never became ready"
+                                + " firstGeneration=" + (firstGeneration != null) + " available=" + available.size()
+                                + " keywordKeys=" + cache.size() + " outputNameKeys=" + names.size()
+                                + " providerCalls=" + providerCalls.get() + " initialProviderCalls=" + initialProviderCalls
+                                + " ready=" + ready);
                     } catch (Throwable failure) {
                         cancel();
                         fail(failure);

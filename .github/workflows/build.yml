@@ -34,6 +34,8 @@ jobs:
           mkdir -p build/search-index-test
           javac --release 21 -Xlint:all -Werror -d build/search-index-test src/main/java/com/balugaq/jeg/api/SearchIndexLifecycle.java tests/SearchIndexLifecycleTest.java
           java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexLifecycleTest
+          javac --release 21 -Xlint:all -Werror -d build/search-index-test src/main/java/com/balugaq/jeg/api/SearchIndexDictionary.java tests/SearchIndexDictionaryTest.java
+          java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexDictionaryTest
 
       - name: Guide renderer regression tests
         run: |
