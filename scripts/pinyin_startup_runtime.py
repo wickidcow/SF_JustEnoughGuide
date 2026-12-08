@@ -15,6 +15,8 @@ import time
 import urllib.request
 import zipfile
 
+from pinyin_shutdown_witness import validate_shutdown
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE_URL = "https://github.com/wickidcow/Slimefun-Legacy/releases/download/v4.1.75/Slimefun-Legacy4.1.75.jar"
 CORE_SHA = "206cd1e54e81bf7d3968b2b2a4bd698f1271dca9dd474f2aebf4a7a195c1b060"
@@ -74,8 +76,8 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
     require(armed, "Acquisition blocker never armed")
     require(server_exit == 0, "Server did not shut down normally")
     require(not cached_jars, "A populated JEG runtime library cache masked the test")
-    require('Done (' in log and shutdown == {"status": "PASS", "phase": phase, "server_stopping": "true"},
-            "Incomplete native lifecycle")
+    require('Done (' in log, "Incomplete native lifecycle")
+    validate_shutdown(phase, shutdown, log)
     require("JEG_PINYIN_PROBE_FAIL" not in log, "Native probe reported a failure")
     if phase == "control":
         require(result.get("status") == "CONTROL_REPRODUCED" and result.get("jeg_enabled") == "false",
@@ -207,8 +209,23 @@ def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[st
                 client.stdin.write("quit\n")
                 client.stdin.flush()
                 client.wait(timeout=20)
-            process.stdin.write("stop\n")
-            process.stdin.flush()
+            # Preserve the normal acceptance result; a successful candidate must
+            # also prove that a real stop is queued while its new provider scan is entered.
+            normal_result = parse_result((server / "probe-result.txt").read_text())
+            if phase != "control" and normal_result.get("status") == "PASS":
+                process.stdin.write("pinyinprobe shutdown-scan\n")
+                process.stdin.flush()
+                entered = server / "probe-shutdown-scan-entered.txt"
+                wait_for(process, entered.exists, 90, "Pending provider scan did not enter")
+                require(entered.read_text() == "entered\n", "Invalid pending provider marker")
+                process.stdin.write("stop\n")
+                process.stdin.flush()
+                temporary = server / "probe-shutdown-scan-stop-queued.tmp"
+                temporary.write_text("stop-queued\n")
+                temporary.replace(server / "probe-shutdown-scan-stop-queued.txt")
+            else:
+                process.stdin.write("stop\n")
+                process.stdin.flush()
             process.wait(timeout=90)
         finally:
             stop(client)

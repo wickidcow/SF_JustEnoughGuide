@@ -36,6 +36,10 @@ jobs:
           java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexLifecycleTest
           javac --release 21 -Xlint:all -Werror -d build/search-index-test src/main/java/com/balugaq/jeg/api/SearchIndexDictionary.java tests/SearchIndexDictionaryTest.java
           java -cp build/search-index-test com.balugaq.jeg.api.SearchIndexDictionaryTest
+          javac --release 21 -Xlint:all -Werror -d build/search-index-test tests/pinyin-startup/PinyinStartupProbeShutdownWitness.java tests/PinyinStartupProbeShutdownWitnessTest.java
+          java -cp build/search-index-test io.github.wickidcow.jegtest.PinyinStartupProbeShutdownWitnessTest
+          python3 scripts/test_pinyin_shutdown_witness.py
+          python3 -O scripts/test_pinyin_shutdown_witness.py
 
       - name: Guide renderer regression tests
         run: |

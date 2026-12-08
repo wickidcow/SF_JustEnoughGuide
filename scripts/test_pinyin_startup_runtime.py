@@ -3,6 +3,7 @@
 import unittest
 from pinyin_startup_runtime import parse_result, validate_phase, validate_source
 from wait_release_gates import matching_run
+from pinyin_shutdown_witness import expected_shutdown
 
 
 class PinyinEvidenceTest(unittest.TestCase):
@@ -16,8 +17,10 @@ class PinyinEvidenceTest(unittest.TestCase):
                   "shared_chars": "1000", "search_provider_owner": "true",
                   "search_rebuild_generation": "true", "search_runtime_extra": "true"}
         log = (f"Done (1s)!\nJEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true\n"
-               f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}\nJEG_PINYIN_PROBE_PASS phase={phase}\nStopping server\n")
-        return [phase, result, log, [], True, 0, 0, [], {"status": "PASS", "phase": phase, "server_stopping": "true"}]
+               f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}\nJEG_PINYIN_PROBE_PASS phase={phase}\n"
+               f"JEG_SEARCH_SHUTDOWN_ENTERED phase={phase}\nJEG_SEARCH_SHUTDOWN_RETURNED phase={phase}\n"
+               f"Stopping server\nJEG_SEARCH_SHUTDOWN_PENDING PASS phase={phase}\n")
+        return [phase, result, log, [], True, 0, 0, [], expected_shutdown(phase)]
 
     def control(self):
         return ["control", {"phase": "control", "status": "CONTROL_REPRODUCED", "jeg_enabled": "false"},

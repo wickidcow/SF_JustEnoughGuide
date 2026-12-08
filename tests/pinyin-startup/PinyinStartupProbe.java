@@ -58,6 +58,9 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
     private boolean started;
     private int fixtureJoinEvents;
     private boolean fixtureFirstJoin;
+    private boolean candidateVerified;
+    private final PinyinStartupProbeShutdownWitness shutdownWitness = new PinyinStartupProbeShutdownWitness(Path.of("."));
+    private java.lang.reflect.Method shutdownSnapshot;
 
     @Override
     public void onEnable() {
@@ -89,9 +92,23 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     boolean searchProviderCall = StackWalker.getInstance().walk(frames -> frames
                             .anyMatch(frame -> frame.getClassName().startsWith(SEARCH_LOADER)));
                     if (searchProviderCall) {
-                        providerCalls.incrementAndGet();
-                        if (!Bukkit.isPrimaryThread() || !PinyinStartupProbe.this.isEnabled()) {
-                            invalidProviderCalls.incrementAndGet();
+                        int calls = providerCalls.incrementAndGet();
+                        boolean owner = Bukkit.isPrimaryThread() && PinyinStartupProbe.this.isEnabled();
+                        if (!owner) invalidProviderCalls.incrementAndGet();
+                        if (shutdownWitness.isArmed()) {
+                            try {
+                                require(owner, "Shutdown scan entered off its provider owner");
+                                getLogger().info("JEG_SEARCH_SHUTDOWN_ENTERED phase=" + phase);
+                                shutdownWitness.enter(shutdownSnapshot.invoke(null), calls, owner, 5000);
+                                List<ItemStack> recipes = super.getDisplayRecipes();
+                                shutdownWitness.returned(shutdownSnapshot.invoke(null), providerCalls.get(), owner);
+                                getLogger().info("JEG_SEARCH_SHUTDOWN_RETURNED phase=" + phase);
+                                return recipes;
+                            } catch (Exception failure) {
+                                if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+                                fail(failure);
+                                throw new IllegalStateException("Disposable pending shutdown scan failed", failure);
+                            }
                         }
                     }
                     return super.getDisplayRecipes();
@@ -118,7 +135,16 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
     public void onDisable() {
         try {
             require(started && phase != null && Bukkit.getServer().isStopping(), "Probe did not finish during normal server shutdown");
-            Files.writeString(Path.of("probe-shutdown.txt"), "status=PASS\nphase=" + phase + "\nserver_stopping=true\n");
+            String details = "";
+            if (!phase.equals("control")) {
+                require(candidateVerified && shutdownSnapshot != null, "Missing verified candidate shutdown scan");
+                Plugin jeg = Bukkit.getPluginManager().getPlugin("JustEnoughGuide");
+                require(jeg != null && jeg.isEnabled(), "Fixture must witness pending scan before JEG disable");
+                details = shutdownWitness.verify(shutdownSnapshot.invoke(null), providerCalls.get(),
+                    Bukkit.isPrimaryThread(), Bukkit.getServer().isStopping(), invalidProviderCalls.get());
+                getLogger().info("JEG_SEARCH_SHUTDOWN_PENDING PASS phase=" + phase);
+            }
+            Files.writeString(Path.of("probe-shutdown.txt"), "status=PASS\nphase=" + phase + "\nserver_stopping=true\n" + details);
         } catch (Exception failure) {
             getLogger().log(Level.SEVERE, "JEG_PINYIN_PROBE_FAIL during shutdown", failure);
         }
@@ -127,8 +153,21 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] arguments) {
         try {
-            require(sender instanceof ConsoleCommandSender && !started, "Console-only single execution");
+            require(sender instanceof ConsoleCommandSender, "Console-only execution");
             require(arguments.length == 1, "Exactly one phase is required");
+            if (arguments[0].equals("shutdown-scan")) {
+                require(started && candidateVerified && !phase.equals("control") && !shutdownWitness.isArmed(),
+                    "Shutdown scan requires a completed candidate probe");
+                Plugin jeg = Bukkit.getPluginManager().getPlugin("JustEnoughGuide");
+                require(jeg != null && jeg.isEnabled() && Bukkit.isPrimaryThread() && !Bukkit.getServer().isStopping(),
+                    "Shutdown scan must start on the live server owner");
+                Class<?> loader = Class.forName(SEARCH_LOADER, true, jeg.getClass().getClassLoader());
+                shutdownSnapshot = loader.getMethod("snapshot");
+                shutdownWitness.arm(shutdownSnapshot.invoke(null), providerCalls.get(), true);
+                loader.getMethod("load").invoke(null);
+                return true;
+            }
+            require(!started, "Single normal probe execution");
             phase = arguments[0];
             require(Set.of("control", "candidate-off", "candidate-on").contains(phase), "Unknown phase");
             require(Files.readString(Path.of("probe-phase.txt")).trim().equals(phase), "Phase authorization mismatch");
@@ -316,6 +355,7 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
             }
         }
         require(Files.size(Path.of("acquisition-attempts.txt")) == 0, "Candidate still attempted optional library acquisition");
+        candidateVerified = true;
         result("PASS", "jeg_enabled=true\npinyin=" + pinyin
                 + "\nguides_owned=2\nordinary_search=true\npinyin_search_respects_config=true\n"
                 + "search_provider_owner=true\nsearch_rebuild_generation=true\nsearch_runtime_extra=true\n"
