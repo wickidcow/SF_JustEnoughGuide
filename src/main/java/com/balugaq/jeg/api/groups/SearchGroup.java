@@ -188,6 +188,18 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         return isSearchFilterApplicable(itemName, searchTerm.toLowerCase(Locale.ROOT), pinyin);
     }
 
+    private static SearchGroupLoader.IndexSnapshot captureFilterIndex(FilterType type) {
+        return type == FilterType.BY_DISPLAY_ITEM_NAME
+            ? SearchGroupLoader.snapshotForDisplaySearch() : SearchGroupLoader.snapshot();
+    }
+
+    private static boolean matchesFilter(FilterType type, Player player, SlimefunItem item,
+                                         String value, boolean pinyin, SearchGroupLoader.IndexSnapshot index) {
+        return type == FilterType.BY_DISPLAY_ITEM_NAME
+            ? SearchGroupLoader.matchesDisplayName(item.getId(), value, index)
+            : type.getFilter().apply(player, item, value, pinyin);
+    }
+
     public static List<SlimefunItem> filterItems(
         Player player,
         FilterType filterType,
@@ -195,8 +207,9 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         boolean pinyin,
         List<SlimefunItem> items) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
-            .filter(item -> filterType.getFilter().apply(player, item, lowerFilterValue, pinyin))
+            .filter(item -> matchesFilter(filterType, player, item, lowerFilterValue, pinyin, index))
             .toList();
     }
 
@@ -208,10 +221,11 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         List<ItemStack> items,
         boolean passNonSlimefun) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
             .filter(item -> {
                 SlimefunItem sf = SlimefunItem.getByItem(item);
-                if (sf != null) return filterType.getFilter().apply(player, sf, lowerFilterValue, pinyin);
+                if (sf != null) return matchesFilter(filterType, player, sf, lowerFilterValue, pinyin, index);
                 return passNonSlimefun;
             })
             .toList();
@@ -224,8 +238,9 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         boolean pinyin,
         Set<SlimefunItem> items) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
-            .filter(item -> filterType.getFilter().apply(player, item, lowerFilterValue, pinyin))
+            .filter(item -> matchesFilter(filterType, player, item, lowerFilterValue, pinyin, index))
             .collect(Collectors.toSet());
     }
 
@@ -237,10 +252,11 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         Set<ItemStack> items,
         boolean passNonSlimefun) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
             .filter(item -> {
                 SlimefunItem sf = SlimefunItem.getByItem(item);
-                if (sf != null) return filterType.getFilter().apply(player, sf, lowerFilterValue, pinyin);
+                if (sf != null) return matchesFilter(filterType, player, sf, lowerFilterValue, pinyin, index);
                 return passNonSlimefun;
             })
             .collect(Collectors.toSet());
@@ -455,20 +471,21 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
                 String value = entry.getValue().toLowerCase(Locale.ROOT);
                 FilterType type = entry.getKey();
                 items = items.stream()
-                    .filter(item -> type == FilterType.BY_DISPLAY_ITEM_NAME
-                        ? SearchGroupLoader.matchesDisplayName(item.getId(), value, index)
-                        : type.getFilter().apply(player, item, value, pinyin))
+                    .filter(item -> matchesFilter(type, player, item, value, pinyin, index))
                     .collect(Collectors.toSet());
             }
 
             result.addAll(items);
         }
 
-        if (pinyin && onlyAscii(searchTerm)) {
-            return sortByPinyinContinuity(result, searchTerm);
-        } else {
-            return sortByNameFit(result, searchTerm);
-        }
+        boolean usePinyin = pinyin && onlyAscii(searchTerm);
+        String term = searchTerm;
+        return result.stream()
+            .sorted(Comparator.comparingInt(item -> {
+                String name = index.itemNames().getOrDefault(item, "");
+                return -nameFit(usePinyin ? getPinyin(name) : name, term);
+            }))
+            .toList();
     }
 
     private Set<SlimefunItem> matchItems(String searchTerm, Map<Character, Set<SlimefunItem>> cache) {
@@ -496,8 +513,9 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         boolean pinyin,
         List<SlimefunItem> items) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
-            .filter(item -> filterType.getFilter().apply(player, item, lowerFilterValue, pinyin))
+            .filter(item -> matchesFilter(filterType, player, item, lowerFilterValue, pinyin, index))
             .toList();
     }
 
@@ -507,8 +525,9 @@ public class SearchGroup extends BaseGroup<SearchGroup> {
         boolean pinyin,
         Set<SlimefunItem> items) {
         String lowerFilterValue = filterValue.toLowerCase(Locale.ROOT);
+        SearchGroupLoader.IndexSnapshot index = captureFilterIndex(filterType);
         return items.stream()
-            .filter(item -> filterType.getFilter().apply(player, item, lowerFilterValue, pinyin))
+            .filter(item -> matchesFilter(filterType, player, item, lowerFilterValue, pinyin, index))
             .collect(Collectors.toSet());
     }
 }

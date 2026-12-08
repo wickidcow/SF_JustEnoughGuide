@@ -78,7 +78,7 @@ public enum FilterType {
         return SearchGroup.isSearchFilterApplicable(recipeTypeIcon, filterValue, false);
     }),
     BY_DISPLAY_ITEM_NAME(Set.of(Flag.prefix("%"), Flag.suffix("能产")), (player, item, filterValue, pinyin) ->
-        SearchGroupLoader.matchesDisplayName(item.getId(), filterValue, SearchGroupLoader.snapshotForDisplaySearch())),
+        SearchGroupLoader.matchesCurrentDisplayName(item.getId(), filterValue)),
     BY_ADDON_NAME(Flag.prefix("@"), (player, item, filterValue, pinyin) -> {
         SlimefunAddon addon = item.getAddon();
         String localAddonName = LocalHelper.getAddonName(addon, item.getId()).toLowerCase(Locale.ROOT);

@@ -95,7 +95,7 @@ public class SearchGroupLoader {
     }
 
     private static final SearchIndexLifecycle<IndexSnapshot> LIFECYCLE = new SearchIndexLifecycle<>(
-        new IndexSnapshot(Set.of(), Map.of(), Map.of(), Map.of(), Map.of()));
+        new IndexSnapshot(Set.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()));
     private static Map<String, Set<String>> lastGeneratedSpecial = Map.of();
 
     /** Internally consumed immutable generation; public legacy cache descriptors are retained. */
@@ -104,7 +104,8 @@ public class SearchGroupLoader {
         Map<Character, Set<SlimefunItem>> keywords,
         Map<Character, Set<SlimefunItem>> displayRecipes,
         Map<String, List<String>> displayNames,
-        Map<String, Set<String>> specialNames
+        Map<String, Set<String>> specialNames,
+        Map<SlimefunItem, String> itemNames
     ) {}
 
     public static void open() {
@@ -112,7 +113,22 @@ public class SearchGroupLoader {
     }
 
     public static void retire() {
-        LIFECYCLE.retire();
+        synchronized (LIFECYCLE) {
+            LIFECYCLE.retire();
+            lastGeneratedSpecial = Map.of();
+            ENABLED_ITEMS_MAP.clear();
+            AVAILABLE_ITEMS_SET.clear();
+            KEYWORD_CACHE_MAP.clear();
+            DISPLAY_RECIPES_CACHE_MAP.clear();
+            DISPLAY_ITEM_NAMES_CACHE_MAP.clear();
+            SPECIAL_CACHE_MAP.clear();
+            SearchGroup.ENABLED_ITEMS.clear();
+            SearchGroup.AVAILABLE_ITEMS.clear();
+            SearchGroup.KEYWORD_CACHE.clear();
+            SearchGroup.DISPLAY_RECIPES_CACHE.clear();
+            SearchGroup.DISPLAY_ITEM_NAMES_CACHE.clear();
+            SearchGroup.SPECIAL_CACHE.clear();
+        }
     }
 
     public static IndexSnapshot snapshot() {
@@ -124,15 +140,31 @@ public class SearchGroupLoader {
         synchronized (LIFECYCLE) {
             IndexSnapshot current = LIFECYCLE.snapshot();
             return new IndexSnapshot(current.available(), current.keywords(), current.displayRecipes(),
-                current.displayNames(), freezeSets(SearchGroup.SPECIAL_CACHE));
+                current.displayNames(), freezeSets(SearchGroup.SPECIAL_CACHE), current.itemNames());
         }
     }
 
+    /** A direct public filter invocation needs only its own output names, not the entire index. */
+    public static boolean matchesCurrentDisplayName(String id, String filterValue) {
+        List<String> names;
+        Set<String> special;
+        synchronized (LIFECYCLE) {
+            names = LIFECYCLE.snapshot().displayNames().getOrDefault(id, List.of());
+            special = Set.copyOf(SearchGroup.SPECIAL_CACHE.getOrDefault(id, Set.of()));
+        }
+        return matchesNames(names, special, filterValue);
+    }
+
     public static boolean matchesDisplayName(String id, String filterValue, IndexSnapshot current) {
-        for (String name : current.displayNames().getOrDefault(id, List.of())) {
+        return matchesNames(current.displayNames().getOrDefault(id, List.of()),
+            current.specialNames().getOrDefault(id, Set.of()), filterValue);
+    }
+
+    private static boolean matchesNames(List<String> names, Set<String> special, String filterValue) {
+        for (String name : names) {
             if (SearchGroup.isSearchFilterApplicable(name, filterValue, false)) return true;
         }
-        for (String name : current.specialNames().getOrDefault(id, Set.of())) {
+        for (String name : special) {
             if (SearchGroup.isSearchFilterApplicable(name, filterValue, false)) return true;
         }
         return false;
@@ -182,7 +214,8 @@ public class SearchGroupLoader {
 
         IndexSnapshot candidate = new IndexSnapshot(Set.copyOf(build.getAvailableItems()),
             freezeSets(build.getKeywordCacheMap()), freezeSets(build.getDisplayRecipesCacheMap()),
-            Map.copyOf(build.getDisplayItemNamesCacheMap()), freezeSets(build.getSpecialCacheMap()));
+            Map.copyOf(build.getDisplayItemNamesCacheMap()), freezeSets(build.getSpecialCacheMap()),
+            Map.copyOf(build.itemNames));
         synchronized (LIFECYCLE) {
             if (!LIFECYCLE.isCurrent(build.token)) return;
 
@@ -246,6 +279,7 @@ public class SearchGroupLoader {
         private final Char2ObjectOpenHashMap<Set<SlimefunItem>> display = new Char2ObjectOpenHashMap<>();
         private final Map<String, Set<String>> special = new HashMap<>();
         private final Map<String, List<String>> names = new HashMap<>();
+        private final Map<SlimefunItem, String> itemNames = new HashMap<>();
         private final Map<SlimefunItem, Integer> enabled = new HashMap<>();
         private final Set<SlimefunItem> available = new HashSet<>();
         private int sourceIndex;
@@ -667,6 +701,7 @@ public class SearchGroupLoader {
 
         private void initCommon(SlimefunItem slimefunItem) {
             String name = ChatColor.stripColor(slimefunItem.getItemName());
+            itemNames.put(slimefunItem, name);
             addToCache(getKeywordCacheMap(), name, slimefunItem);
 
             if (JustEnoughGuide.getConfigManager().isPinyinSearch()) {
