@@ -164,8 +164,14 @@ public class IntegrationManager extends AbstractManager {
             this.enabledLogiTech_1_0_4 = this.enabledLogiTech && classExists("me.matl114.logitech.core.AddSlimefunItems");
             this.enabledMagicExpansion = pm.isPluginEnabled("magicexpansion");
             this.enabledMomotech = pm.isPluginEnabled("Momotech") || pm.isPluginEnabled("Momotech-Changed");
-            this.enabledNetworksExpansion = classExists("com.ytdd9527.networksexpansion.implementation.ExpansionItems");
-            this.enabledNetworks = enabledNetworksExpansion || pm.isPluginEnabled("Networks") || pm.isPluginEnabled("Networks-Changed");
+            var networks = pm.getPlugin("Networks");
+            if (networks == null) networks = pm.getPlugin("Networks-Changed");
+            if (networks == null) networks = pm.getPlugin("NetworksExpansion");
+            this.enabledNetworks = networks != null && networks.isEnabled()
+                    && NetworksAvailability.gameplay(networks.getClass());
+            this.enabledNetworksExpansion = enabledNetworks && networks != null
+                    && networks.getConfig().getBoolean("features.networks-expansion.enabled", true)
+                    && NetworksAvailability.hasExpansion(networks.getClass().getClassLoader());
             this.enabledNexcavate = pm.isPluginEnabled("Nexcavate");
             this.enabledObsidianExpansion = pm.isPluginEnabled("ObsidianExpansion");
             this.enabledOreWorkshop = pm.isPluginEnabled("OreWorkshop");
