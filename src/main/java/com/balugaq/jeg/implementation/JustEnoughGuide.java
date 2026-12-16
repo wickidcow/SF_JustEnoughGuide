@@ -21,6 +21,7 @@ import com.balugaq.jeg.api.CustomGroupConfigurations;
 import com.balugaq.jeg.api.cost.please_set_cer_patch_to_false_in_config_when_you_see_this.CERCalculator;
 import com.balugaq.jeg.api.cost.please_set_cer_patch_to_false_in_config_when_you_see_this.ValueTable;
 import com.balugaq.jeg.api.editor.GroupResorter;
+import com.balugaq.jeg.api.SearchGroupLoader;
 import com.balugaq.jeg.api.groups.SearchGroup;
 import com.balugaq.jeg.api.multiblock.MultiBlockBuilder;
 import com.balugaq.jeg.api.patches.JEGGuideSettings;
@@ -54,7 +55,6 @@ import com.balugaq.jeg.utils.platform.PlatformUtil;
 import com.balugaq.jeg.utils.platform.scheduler.TaskScheduler;
 import com.tcoded.folialib.FoliaLib;
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
-import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideImplementation;
 import io.github.thebusybiscuit.slimefun4.core.guide.SlimefunGuideMode;
 import io.github.thebusybiscuit.slimefun4.core.guide.options.SlimefunGuideOption;
@@ -241,7 +241,9 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
                 return;
             }
 
-            plugin.unloadInternal();
+            // Local config reload keeps the same plugin and material registry. Retain the
+            // vanilla group instead of tearing down thousands of live proxy identities.
+            plugin.unloadInternal(true);
             plugin.onEnable();
             plugin.reloadConfig();
             SlimefunRegistryFinalizeListener.getTasks().forEach(Runnable::run);
@@ -384,6 +386,8 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
         this.rtsBackpackManager.load();
 
         setupServerUUID();
+        SearchGroupLoader.open();
+        SearchGroup.LOADED = false;
         SearchGroup.load();
         GroupResorter.load();
         SpecialMenuProvider.load();
@@ -403,20 +407,20 @@ public class JustEnoughGuide extends JavaPlugin implements SlimefunAddon {
     }
 
     public void unloadInternal() {
+        unloadInternal(false);
+    }
+
+    private void unloadInternal(boolean reloading) {
+        SearchGroupLoader.retire();
         CustomGroupConfigurations.unload();
         GroupResorter.rollback();
 
-        GroupSetup.shutdown();
+        VanillaItemsGroup retained = reloading ? GroupSetup.vanillaItemsGroup : null;
+        GroupSetup.shutdown(retained);
         RecipeCompleteProvider.shutdown();
         GuideUtil.shutdown();
 
-        /**
-         * Unregister all {@link SlimefunItem}
-         *
-         * @see VanillaItemsGroup
-         * @see ItemsSetup#RECIPE_COMPLETE_GUIDE
-         */
-        SlimefunRegistryUtil.unregisterItems(JustEnoughGuide.getInstance());
+        SlimefunRegistryUtil.unregisterItems(this, retained);
 
         try {
             List<SlimefunGuideOption<?>> l = JEGGuideSettings.getOptions();

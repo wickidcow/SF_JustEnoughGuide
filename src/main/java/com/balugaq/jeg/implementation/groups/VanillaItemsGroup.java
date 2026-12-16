@@ -39,7 +39,6 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
@@ -58,10 +57,11 @@ import java.util.List;
 public class VanillaItemsGroup extends BaseGroup<VanillaItemsGroup> {
     public static final List<SlimefunItem> slimefunItems = new ArrayList<>();
 
-    private static final JavaPlugin JAVA_PLUGIN = JustEnoughGuide.getInstance();
-
-    static {
+    // Only the registered root schedules proxies. Menu pages never register items.
+    void scheduleItems(JustEnoughGuide owner) {
         JustEnoughGuide.runLater(() -> {
+            if (GroupSetup.vanillaItemsGroup != this || JustEnoughGuide.getInstance() != owner
+                || !owner.isEnabled() || owner.getServer().isStopping()) return;
             boolean before = JustEnoughGuide.disableAutomaticallyLoadItems();
             try {
                 for (Material material : Material.values()) {
