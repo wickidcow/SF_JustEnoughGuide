@@ -25,6 +25,7 @@ import io.github.thebusybiscuit.slimefun4.core.attributes.Radioactive;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,9 +45,13 @@ public class SlimefunRegistryUtil {
     }
 
     public static void unregisterItems(SlimefunAddon addon) {
+        unregisterItems(addon, null);
+    }
+
+    public static void unregisterItems(SlimefunAddon addon, @Nullable ItemGroup retained) {
         List<SlimefunItem> copy = new ArrayList<>(Slimefun.getRegistry().getAllSlimefunItems());
         for (SlimefunItem item : copy) {
-            if (item.getAddon().equals(addon)) {
+            if (item.getAddon().equals(addon) && (retained == null || item.getItemGroup() != retained)) {
                 unregisterItem(item);
             }
         }
@@ -91,12 +96,16 @@ public class SlimefunRegistryUtil {
     }
 
     public static void unregisterItemGroups(SlimefunAddon addon) {
+        unregisterItemGroups(addon, null);
+    }
+
+    public static void unregisterItemGroups(SlimefunAddon addon, @Nullable ItemGroup retained) {
         List<ItemGroup> copy;
         synchronized (Slimefun.getRegistry().getAllItemGroups()) {
             copy = new ArrayList<>(Slimefun.getRegistry().getAllItemGroups());
         }
         for (ItemGroup itemGroup : copy) {
-            if (Objects.equals(itemGroup.getAddon(), addon)) {
+            if (itemGroup != retained && Objects.equals(itemGroup.getAddon(), addon)) {
                 unregisterItemGroup(itemGroup);
             }
         }

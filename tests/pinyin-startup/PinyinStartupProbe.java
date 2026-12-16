@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -163,8 +164,7 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     "Shutdown scan must start on the live server owner");
                 Class<?> loader = Class.forName(SEARCH_LOADER, true, jeg.getClass().getClassLoader());
                 shutdownSnapshot = loader.getMethod("snapshot");
-                shutdownWitness.arm(shutdownSnapshot.invoke(null), providerCalls.get(), true);
-                loader.getMethod("load").invoke(null);
+                checkReloadBeforeStop(loader);
                 return true;
             }
             require(!started, "Single normal probe execution");
@@ -261,6 +261,52 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
             fail(failure);
         }
         return true;
+    }
+
+    private static Map<String, SlimefunItem> searchableItems(Object index) throws ReflectiveOperationException {
+        Map<String, SlimefunItem> result = new HashMap<>();
+        for (Object entry : (Collection<?>) index.getClass().getMethod("available").invoke(index)) {
+            SlimefunItem item = (SlimefunItem) entry;
+            require(result.put(item.getId(), item) == null, "Duplicate searchable ID " + item.getId());
+        }
+        return result;
+    }
+
+    // Run after player acceptance, before the independent pending-stop handshake.
+    private void checkReloadBeforeStop(Class<?> loader) throws Exception {
+        Object original = shutdownSnapshot.invoke(null);
+        var items = searchableItems(original);
+        var proxies = items.values().stream().filter(item -> item.getId().contains("JEG_VANILLA_")).toList();
+        require(!proxies.isEmpty(), "Missing vanilla guide entries before reload");
+        require(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "jeg reload"), "JEG reload command missing");
+        Object reset = shutdownSnapshot.invoke(null);
+        require(reset != original && searchableItems(reset).isEmpty(), "Reload did not retire the old search index");
+        new BukkitRunnable() {
+            private int polls;
+            @Override
+            public void run() {
+                try {
+                    Object next = shutdownSnapshot.invoke(null);
+                    if (next == reset) {
+                        require(++polls <= 120, "Reload did not finish rebuilding search");
+                        return;
+                    }
+                    cancel();
+                    var rebuilt = searchableItems(next);
+                    require(rebuilt.keySet().equals(items.keySet()), "Reload changed searchable IDs");
+                    for (var proxy : proxies) {
+                        require(rebuilt.get(proxy.getId()) == proxy && SlimefunItem.getById(proxy.getId()) == proxy,
+                                "Reload lost or replaced a vanilla guide entry " + proxy.getId());
+                    }
+                    getLogger().info("JEG_SEARCH_RELOAD PASS phase=" + phase + " vanilla=" + proxies.size());
+                    shutdownWitness.arm(next, providerCalls.get(), Bukkit.isPrimaryThread());
+                    loader.getMethod("load").invoke(null);
+                } catch (Throwable failure) {
+                    cancel();
+                    fail(failure);
+                }
+            }
+        }.runTaskTimer(this, 5L, 5L);
     }
 
     private static Map<?, ?> indexEntries(Object snapshot, String section) throws ReflectiveOperationException {

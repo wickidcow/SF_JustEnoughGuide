@@ -23,6 +23,7 @@ import com.balugaq.jeg.implementation.JustEnoughGuide;
 import com.balugaq.jeg.utils.KeyUtil;
 import com.balugaq.jeg.utils.Models;
 import com.balugaq.jeg.utils.SlimefunRegistryUtil;
+import org.jspecify.annotations.Nullable;
 
 /**
  * This class is responsible for registering all the JEG groups.
@@ -52,9 +53,12 @@ public class GroupSetup {
         hiddenItemsGroup.setTier(Integer.MAX_VALUE);
         hiddenItemsGroup.register(JustEnoughGuide.getInstance());
 
-        vanillaItemsGroup = new VanillaItemsGroup(KeyUtil.newKey("vanilla_items_group"), Models.VANILLA_ITEMS_GROUP);
-        vanillaItemsGroup.setTier(Integer.MAX_VALUE);
-        vanillaItemsGroup.register(JustEnoughGuide.getInstance());
+        if (vanillaItemsGroup == null) {
+            vanillaItemsGroup = new VanillaItemsGroup(KeyUtil.newKey("vanilla_items_group"), Models.VANILLA_ITEMS_GROUP);
+            vanillaItemsGroup.setTier(Integer.MAX_VALUE);
+            vanillaItemsGroup.register(JustEnoughGuide.getInstance());
+            vanillaItemsGroup.scheduleItems(JustEnoughGuide.getInstance());
+        }
 
         replacementCardsGroup = new ReplacementCardsGroup(KeyUtil.newKey("replacement_cards_group"), Models.REPLACEMENT_CARDS_GROUP);
         replacementCardsGroup.setTier(Integer.MAX_VALUE);
@@ -87,6 +91,14 @@ public class GroupSetup {
      * Unregisters all the JEG groups.
      */
     public static void shutdown() {
-        SlimefunRegistryUtil.unregisterItemGroups(JustEnoughGuide.getInstance());
+        shutdown(null);
+    }
+
+    public static void shutdown(@Nullable VanillaItemsGroup retained) {
+        SlimefunRegistryUtil.unregisterItemGroups(JustEnoughGuide.getInstance(), retained);
+        if (retained == null) {
+            vanillaItemsGroup = null;
+            VanillaItemsGroup.slimefunItems.clear();
+        }
     }
 }

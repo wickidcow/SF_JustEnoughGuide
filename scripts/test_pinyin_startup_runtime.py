@@ -19,6 +19,7 @@ class PinyinEvidenceTest(unittest.TestCase):
                   "search_cache_controls": "true"}
         log = (f"Done (1s)!\nJEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true\n"
                f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}\nJEG_PINYIN_PROBE_PASS phase={phase}\n"
+               f"JEG_SEARCH_RELOAD PASS phase={phase} vanilla=1685\n"
                f"JEG_SEARCH_SHUTDOWN_ENTERED phase={phase}\nJEG_SEARCH_SHUTDOWN_RETURNED phase={phase}\n"
                f"Stopping server\nJEG_SEARCH_SHUTDOWN_PENDING PASS phase={phase}\n")
         return [phase, result, log, [], True, 0, 0, [], expected_shutdown(phase)]

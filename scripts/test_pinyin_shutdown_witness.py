@@ -5,7 +5,8 @@ from pinyin_shutdown_witness import expected_shutdown, validate_shutdown
 class ShutdownWitnessTest(unittest.TestCase):
     def test_real_order_and_exact_claims(self):
         for phase in ("candidate-off", "candidate-on"):
-            log = (f"JEG_SEARCH_SHUTDOWN_ENTERED phase={phase}\n"
+            log = (f"JEG_SEARCH_RELOAD PASS phase={phase} vanilla=1685\n"
+                   f"JEG_SEARCH_SHUTDOWN_ENTERED phase={phase}\n"
                    f"JEG_SEARCH_SHUTDOWN_RETURNED phase={phase}\nStopping server\n"
                    f"JEG_SEARCH_SHUTDOWN_PENDING PASS phase={phase}\n")
             receipt = expected_shutdown(phase)
