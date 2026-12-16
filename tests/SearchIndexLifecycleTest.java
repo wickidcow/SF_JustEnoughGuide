@@ -54,7 +54,14 @@ public final class SearchIndexLifecycleTest {
         check(observed.get() == first && observed.get().outputs().containsKey("A"), "paused reader retains coherent generation");
         check(life.snapshot() == second && life.snapshot().outputs().containsKey("B"), "new reader sees new complete generation");
         var d = life.request();
+        Index cleared = new Index(second.items(), Map.of());
+        check(!life.replaceSnapshot(first, cleared), "stale edit cannot erase a newer index");
+        check(life.replaceSnapshot(second, cleared), "active index can be edited during a rebuild");
+        check(life.snapshot() == cleared && second.outputs().containsKey("B"), "old readers remain detached");
+        check(life.isCurrent(d) && life.publish(d, second), "cache clear does not cancel the rebuild");
+        d = life.request();
         life.retire();
+        check(!life.replaceSnapshot(empty, first), "an edit cannot reactivate a retired index");
         check(!life.isCurrent(d) && life.request() == null, "shutdown retires all pending work");
         check(!life.publish(d, first) && life.snapshot() == empty, "shutdown cannot be repopulated by old task");
         life.open();

@@ -96,7 +96,8 @@ def validate_phase(phase: str, result: dict[str, str], log: str, attempts: list[
                     "first_join_guide_count": "1" if connected else "not-run",
                     "first_join_event_count": "1" if connected else "0",
                     "first_join_new_player": "true" if connected else "not-run",
-                    "search_provider_owner": "true", "search_rebuild_generation": "true", "search_runtime_extra": "true"}
+                    "search_provider_owner": "true", "search_rebuild_generation": "true", "search_runtime_extra": "true",
+                    "search_cache_controls": "true"}
         require(all(result.get(key) == value for key, value in expected.items()), "Missing candidate acceptance evidence")
         require(log.count("JEG_SEARCH_INDEX_OWNER ") == 1 and log.count(f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}") == 1,
                 "Missing or inconsistent native search-index evidence")

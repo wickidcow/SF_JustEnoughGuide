@@ -108,6 +108,46 @@ public class SearchGroupLoader {
         Map<SlimefunItem, String> itemNames
     ) {}
 
+    /** The cache command, its completions and ordinary search must see the same generation. */
+    public enum CacheSection {
+        KEYWORD, DISPLAY_RECIPES;
+
+        public static @Nullable CacheSection parse(String section) {
+            return switch (section) {
+                case "1", "kw", "keyword" -> KEYWORD;
+                case "2", "dr", "display_recipes" -> DISPLAY_RECIPES;
+                default -> null;
+            };
+        }
+
+        public Map<Character, Set<SlimefunItem>> entries() {
+            IndexSnapshot current = snapshot();
+            return this == KEYWORD ? current.keywords() : current.displayRecipes();
+        }
+
+        public boolean clear() {
+            synchronized (LIFECYCLE) {
+                IndexSnapshot current = snapshot();
+                IndexSnapshot cleared = new IndexSnapshot(current.available(),
+                    this == KEYWORD ? Map.of() : current.keywords(),
+                    this == DISPLAY_RECIPES ? Map.of() : current.displayRecipes(),
+                    current.displayNames(), current.specialNames(), current.itemNames());
+                if (!LIFECYCLE.replaceSnapshot(current, cleared)) return false;
+
+                // Keep existing references held by integrations valid. Readers of the old
+                // immutable snapshot can finish independently of this command.
+                if (this == KEYWORD) {
+                    KEYWORD_CACHE_MAP.clear();
+                    SearchGroup.KEYWORD_CACHE.clear();
+                } else {
+                    DISPLAY_RECIPES_CACHE_MAP.clear();
+                    SearchGroup.DISPLAY_RECIPES_CACHE.clear();
+                }
+                return true;
+            }
+        }
+    }
+
     public static void open() {
         LIFECYCLE.open();
     }

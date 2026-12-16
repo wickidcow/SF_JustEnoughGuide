@@ -47,6 +47,13 @@ final class SearchIndexLifecycle<T> {
         return true;
     }
 
+    /** Edit only the currently visible generation, without cancelling an in-flight rebuild. */
+    synchronized boolean replaceSnapshot(T expected, T replacement) {
+        if (!active || published != expected) return false;
+        published = Objects.requireNonNull(replacement);
+        return true;
+    }
+
     synchronized void abandon(Token token) {
         if (isCurrent(token)) pending = null;
     }

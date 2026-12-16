@@ -18,7 +18,7 @@
 package com.balugaq.jeg.core.managers;
 
 import co.aikar.commands.PaperCommandManager;
-import com.balugaq.jeg.api.groups.SearchGroup;
+import com.balugaq.jeg.api.SearchGroupLoader.CacheSection;
 import com.balugaq.jeg.api.managers.AbstractManager;
 import com.balugaq.jeg.core.commands.JEGCommands;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
@@ -67,18 +67,11 @@ public class CommandManager extends AbstractManager {
             List<String> result = new ArrayList<>();
             result.add("clear");
             if (!args.isEmpty()) {
-                switch (args.getFirst()) {
-                    case "1", "kw", "keyword" -> {
-                        for (char key : SearchGroup.KEYWORD_CACHE.keySet()) {
-                            result.add(String.valueOf(key));
-                        }
+                CacheSection selected = CacheSection.parse(args.getFirst());
+                if (selected != null) {
+                    for (char key : selected.entries().keySet()) {
+                        result.add(String.valueOf(key));
                     }
-                    case "2", "dr", "display_recipes" -> {
-                        for (char key : SearchGroup.DISPLAY_RECIPES_CACHE.keySet()) {
-                            result.add(String.valueOf(key));
-                        }
-                    }
-                    default -> { /* 未知 section 仅给 clear */ }
                 }
             }
             return result.stream().sorted().toList();

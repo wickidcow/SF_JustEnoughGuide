@@ -28,7 +28,7 @@ import co.aikar.commands.annotation.Single;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
 import co.aikar.commands.annotation.Values;
-import com.balugaq.jeg.api.groups.SearchGroup;
+import com.balugaq.jeg.api.SearchGroupLoader.CacheSection;
 import com.balugaq.jeg.implementation.JustEnoughGuide;
 import com.balugaq.jeg.implementation.items.GroupTierEditorGuide;
 import com.balugaq.jeg.utils.Debug;
@@ -126,27 +126,22 @@ public class JEGCommands extends BaseCommand {
         CommandSender sender,
         @Values("1|2|kw|keyword|dr|display_recipes") String section,
         @Single @Syntax("@completion[cachekey]") String key) {
-        Map<Character, Set<SlimefunItem>> cache;
-        switch (section) {
-            case "1", "kw", "keyword" -> cache = SearchGroup.KEYWORD_CACHE;
-            case "2", "dr", "display_recipes" -> cache = SearchGroup.DISPLAY_RECIPES_CACHE;
-            default -> {
-                sender.sendMessage(ChatColor.RED + "Invalid section number. Please choose 1 or 2.");
-                return;
-            }
-        }
-
-        if (cache == null) {
-            sender.sendMessage(ChatColor.RED + "Invalid cache.");
+        CacheSection selected = CacheSection.parse(section);
+        if (selected == null) {
+            sender.sendMessage(ChatColor.RED + "Invalid section number. Please choose 1 or 2.");
             return;
         }
 
         if ("clear".equalsIgnoreCase(key)) {
-            cache.clear();
-            sender.sendMessage(ChatColor.GREEN + "Cache " + section + " cleared.");
+            if (selected.clear()) {
+                sender.sendMessage(ChatColor.GREEN + "Cache " + section + " cleared.");
+            } else {
+                sender.sendMessage(ChatColor.RED + "The search index is inactive.");
+            }
             return;
         }
 
+        Map<Character, Set<SlimefunItem>> cache = selected.entries();
         char cacheKey = key.charAt(0);
         sender.sendMessage(ChatColor.GREEN + "Checking cache " + section + " for " + cacheKey + "...");
         if (!cache.containsKey(cacheKey)) {

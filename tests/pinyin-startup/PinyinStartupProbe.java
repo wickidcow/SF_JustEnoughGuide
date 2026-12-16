@@ -232,8 +232,11 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                             rebuild.invoke(null);
                             require(snapshot.invoke(null) == firstGeneration,
                                     "A pending rebuild replaced the complete published generation");
+                            verifyCacheCommands(indexLoader, search, current);
                         } else if (ready && firstGeneration != null && current != firstGeneration) {
                             require(providerCalls.get() > initialProviderCalls, "New generation never called the provider");
+                            require(!indexEntries(current, "keywords").isEmpty() && !indexEntries(current, "displayRecipes").isEmpty(),
+                                    "Rebuild did not restore both cleared search sections");
                             require(Boolean.TRUE.equals(directDisplayMatch.invoke(null, providerMachine.getId(), OUTPUT_NAME)),
                                     "Native output disappeared after rebuild");
                             require(Boolean.TRUE.equals(directDisplayMatch.invoke(null, providerMachine.getId(), RUNTIME_EXTRA)),
@@ -258,6 +261,32 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
             fail(failure);
         }
         return true;
+    }
+
+    private static Map<?, ?> indexEntries(Object snapshot, String section) throws ReflectiveOperationException {
+        return (Map<?, ?>) snapshot.getClass().getMethod(section).invoke(snapshot);
+    }
+
+    private static void verifyCacheCommands(Class<?> loader, Class<?> search, Object original) throws Exception {
+        var snapshot = loader.getMethod("snapshot");
+        Map<?, ?> keywords = indexEntries(original, "keywords");
+        Map<?, ?> outputs = indexEntries(original, "displayRecipes");
+        require(!keywords.isEmpty() && !outputs.isEmpty(), "Cannot test clear on an empty index");
+        var keywordMirror = (Map<?, ?>) search.getField("KEYWORD_CACHE").get(null);
+        var outputMirror = (Map<?, ?>) search.getField("DISPLAY_RECIPES_CACHE").get(null);
+        var keywordApi = (Map<?, ?>) loader.getMethod("getKeywordCacheMap").invoke(null);
+        var outputApi = (Map<?, ?>) loader.getMethod("getDisplayRecipesCacheMap").invoke(null);
+        require(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "jeg cache kw clear"), "Keyword command failed");
+        Object one = snapshot.invoke(null);
+        require(indexEntries(one, "keywords").isEmpty() && keywordMirror.isEmpty() && keywordApi.isEmpty(),
+                "Keyword clear missed a reader");
+        require(indexEntries(one, "displayRecipes") == outputs && !outputMirror.isEmpty() && !outputApi.isEmpty(),
+                "Keyword clear disturbed display recipes");
+        require(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "jeg cache dr clear"), "Recipe command failed");
+        Object both = snapshot.invoke(null);
+        require(indexEntries(both, "displayRecipes").isEmpty() && outputMirror.isEmpty() && outputApi.isEmpty()
+                        && indexEntries(both, "keywords").isEmpty(), "Recipe clear missed a reader");
+        require(!keywords.isEmpty() && !outputs.isEmpty(), "A clear mutated a captured snapshot");
     }
 
     @SuppressWarnings("unchecked")
@@ -358,7 +387,7 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
         candidateVerified = true;
         result("PASS", "jeg_enabled=true\npinyin=" + pinyin
                 + "\nguides_owned=2\nordinary_search=true\npinyin_search_respects_config=true\n"
-                + "search_provider_owner=true\nsearch_rebuild_generation=true\nsearch_runtime_extra=true\n"
+                + "search_provider_owner=true\nsearch_rebuild_generation=true\nsearch_runtime_extra=true\nsearch_cache_controls=true\n"
                 + "shared_chars=" + shared.size() + "\ndictionaries=20\nclass_origin=candidate\nconnected_players="
                 + (connectedLane ? "1" : "0") + "\nsearch_coverage="
                 + (connectedLane ? "connected-player" : "native-cache-and-api")

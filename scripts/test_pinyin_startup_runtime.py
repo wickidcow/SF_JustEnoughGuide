@@ -15,7 +15,8 @@ class PinyinEvidenceTest(unittest.TestCase):
                   "search_coverage": "connected-player",
                   "first_join_guide_count": "1", "first_join_event_count": "1", "first_join_new_player": "true",
                   "shared_chars": "1000", "search_provider_owner": "true",
-                  "search_rebuild_generation": "true", "search_runtime_extra": "true"}
+                  "search_rebuild_generation": "true", "search_runtime_extra": "true",
+                  "search_cache_controls": "true"}
         log = (f"Done (1s)!\nJEG_FIRST_JOIN_GUIDE player=JEGPinyinBot phase={phase} count=1 events=1 new_player=true\n"
                f"JEG_SEARCH_INDEX_OWNER PASS phase={phase}\nJEG_PINYIN_PROBE_PASS phase={phase}\n"
                f"JEG_SEARCH_SHUTDOWN_ENTERED phase={phase}\nJEG_SEARCH_SHUTDOWN_RETURNED phase={phase}\n"
