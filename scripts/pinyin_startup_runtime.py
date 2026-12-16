@@ -217,7 +217,12 @@ def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[st
                 process.stdin.write("pinyinprobe shutdown-scan\n")
                 process.stdin.flush()
                 entered = server / "probe-shutdown-scan-entered.txt"
-                wait_for(process, entered.exists, 90, "Pending provider scan did not enter")
+                def entered_or_failed() -> bool:
+                    require("JEG_PINYIN_PROBE_FAIL" not in read_log(server_log),
+                            "Native reload or pending provider scan failed. See the server log")
+                    return entered.exists()
+
+                wait_for(process, entered_or_failed, 90, "Pending provider scan did not enter")
                 require(entered.read_text() == "entered\n", "Invalid pending provider marker")
                 process.stdin.write("stop\n")
                 process.stdin.flush()

@@ -278,19 +278,30 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
         var items = searchableItems(original);
         var proxies = items.values().stream().filter(item -> item.getId().contains("JEG_VANILLA_")).toList();
         require(!proxies.isEmpty(), "Missing vanilla guide entries before reload");
-        require(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "jeg reload"), "JEG reload command missing");
-        Object reset = shutdownSnapshot.invoke(null);
-        require(reset != original && searchableItems(reset).isEmpty(), "Reload did not retire the old search index");
+        // Paper may queue nested console commands until this probe command returns.
+        // Dispatch from a scheduler tick and observe retirement before checking the rebuild.
         new BukkitRunnable() {
             private int polls;
+            private Object reset;
+
             @Override
             public void run() {
                 try {
+                    if (polls++ == 0) {
+                        require(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "jeg reload"),
+                                "JEG reload command missing");
+                    }
                     Object next = shutdownSnapshot.invoke(null);
-                    if (next == reset) {
-                        require(++polls <= 120, "Reload did not finish rebuilding search");
+                    if (reset == null) {
+                        require(polls <= 20, "Reload did not retire the old search index");
+                        if (next == original) return;
+                        require(searchableItems(next).isEmpty(), "Reload skipped search index retirement");
+                        reset = next;
                         return;
                     }
+                    require(polls <= 1200, "Reload did not finish rebuilding search");
+                    if (next == reset) return;
+                    require(next != original, "Reload republished the stale search index");
                     cancel();
                     var rebuilt = searchableItems(next);
                     require(rebuilt.keySet().equals(items.keySet()), "Reload changed searchable IDs");
@@ -306,7 +317,7 @@ public final class PinyinStartupProbe extends JavaPlugin implements SlimefunAddo
                     fail(failure);
                 }
             }
-        }.runTaskTimer(this, 5L, 5L);
+        }.runTaskTimer(this, 1L, 1L);
     }
 
     private static Map<?, ?> indexEntries(Object snapshot, String section) throws ReflectiveOperationException {
