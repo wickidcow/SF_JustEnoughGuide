@@ -8,10 +8,10 @@ It keeps the familiar JEG experience while integrating the hardened guide, diagn
 
 Use the latest GitHub release from this repository.
 
-[Version 2.1.78](docs/releases/2.1.78.md) includes the provider shutdown and search index fixes. The canonical addon filename is
+[Version 2.1.79](docs/releases/2.1.79.md) saves group tiers once per startup or reload and preserves custom names and ordering. Download the following JAR.
 
 ```
-SF_JustEnoughGuide2.1.78.jar
+SF_JustEnoughGuide2.1.79.jar
 ```
 
 Check GitHub Releases for publication status; a source branch or CI artifact is not an official release. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle. See the [2.1.76 release notes](docs/releases/2.1.76.md) for the first-join guide ownership fix.
