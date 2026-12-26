@@ -71,40 +71,32 @@ public class GroupResorter {
     @CallTimeSensitive(CallTimeSensitive.AfterSlimefunLoaded)
     private static void loadInternal() {
         JustEnoughGuide.runLater(() -> {
-            if (!tiersFile.exists()) {
-                int i = 0;
-                for (ItemGroup itemGroup :
-                    new ArrayList<>(Slimefun.getRegistry().getAllItemGroups())) {
-                    setTier(itemGroup, i++);
-                    setNameCfg(getKey(itemGroup), getDisplayName(itemGroup));
-                    setCustomNameCfg(getKey(itemGroup), false);
-                }
-                saveCfg();
-                return;
-            }
+            // Saving the complete YAML after each group made startup quadratic in the registry size.
+            // Keep tier changes visible to the next group and flush once after names and offsets are final.
+            boolean firstLoad = !tiersFile.exists();
+            int index = 0;
             int offset = 0;
             ItemGroup lastItemGroup = null;
             for (ItemGroup itemGroup : new ArrayList<>(Slimefun.getRegistry().getAllItemGroups())) {
-                oldTiers.put(itemGroup, itemGroup.getTier());
-
                 String key = getKey(itemGroup);
+                if (firstLoad) {
+                    stageTier(itemGroup, key, index++);
+                    setNameCfg(key, getDisplayName(itemGroup));
+                    setCustomNameCfg(key, false);
+                    continue;
+                }
+
+                oldTiers.put(itemGroup, itemGroup.getTier());
                 Integer cfg = getTierCfg(key);
                 if (cfg != null) {
-                    setTier(itemGroup, cfg + offset);
+                    stageTier(itemGroup, key, cfg + offset);
+                } else if (lastItemGroup != null) {
+                    stageTier(itemGroup, key, getTier(lastItemGroup) + 1);
+                    setCustomNameCfg(key, false);
+                    offset++;
                 } else {
-                    if (lastItemGroup != null) {
-                        // New ItemGroup
-                        // Sort by related order.
-                        setTier(itemGroup, getTier(lastItemGroup) + 1);
-                        setCustomNameCfg(key, false);
-                        offset += 1;
-                    } else {
-                        // By default
-                        setTier(itemGroup, itemGroup.getTier());
-                    }
+                    stageTier(itemGroup, key, itemGroup.getTier());
                 }
-                // name is plugin-managed by default (custom_name: false),
-                // so keep it in sync with the real display name unless the user opted in.
                 if (!isCustomNameEnabled(key)) {
                     setNameCfg(key, getDisplayName(itemGroup));
                 }
@@ -138,8 +130,13 @@ public class GroupResorter {
 
     public static void setTier(
         final ItemGroup itemGroup, final @Range(from = Integer.MIN_VALUE, to = Integer.MAX_VALUE) int tier) {
+        stageTier(itemGroup, getKey(itemGroup), tier);
+        saveCfg();
+    }
+
+    private static void stageTier(final ItemGroup itemGroup, final String key, final int tier) {
         jegGroupTier.put(itemGroup, tier);
-        setTierCfg(getKey(itemGroup), tier);
+        getOrCreateConfig().set(key + ".tier", tier);
     }
 
     public static int getTier(final ItemGroup itemGroup) {

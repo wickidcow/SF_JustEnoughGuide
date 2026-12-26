@@ -54,6 +54,9 @@ jobs:
           javac --release 21 -d build/renderer-test src/main/java/com/balugaq/jeg/utils/GuideRuntimeClasses.java tests/GuideRuntimeClassesTest.java
           java -cp build/renderer-test com.balugaq.jeg.utils.GuideRuntimeClassesTest build/renderer-test
 
+      - name: Check group tier save boundaries
+        run: python3 scripts/test_group_tier_saves.py
+
       - name: Verify first-join guide listener ownership
         run: |
           python3 scripts/test_guide_join_listener.py
