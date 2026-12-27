@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Acceptance-parser failure fixtures; the native workflow runs the real plugin controls."""
 import unittest
-from pinyin_startup_runtime import parse_result, validate_phase, validate_source
+from pinyin_startup_runtime import fixture_properties, parse_result, validate_phase, validate_source
 from wait_release_gates import matching_run
 from pinyin_shutdown_witness import expected_shutdown
 
@@ -31,6 +31,16 @@ class PinyinEvidenceTest(unittest.TestCase):
                 "JEG_PINYIN_PROBE_CONTROL_REPRODUCED phase=control\nStopping server\n",
                 ["https://repo1.maven.org/maven2/com/github/houbb/pinyin/0.4.0/pinyin-0.4.0.jar"], True, 0, None, [],
                 {"status": "PASS", "phase": "control", "server_stopping": "true"}]
+
+    def test_first_join_survives_the_index_wait(self):
+        lines = fixture_properties(24680).splitlines()
+        properties = dict(line.split("=", 1) for line in lines)
+        self.assertEqual(len(properties), len(lines))
+        self.assertEqual(properties["difficulty"], "peaceful")
+        self.assertEqual(properties["server-ip"], "127.0.0.1")
+        self.assertEqual(properties["server-port"], "24680")
+        self.assertEqual(properties["max-players"], "1")
+        self.assertEqual(properties["pause-when-empty-seconds"], "-1")
 
     def test_complete_native_evidence(self):
         for arguments in (self.control(), self.candidate(), self.candidate("candidate-on")):

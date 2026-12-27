@@ -142,6 +142,16 @@ def read_log(path: Path) -> str:
     return path.read_text(errors="replace") if path.exists() else ""
 
 
+def fixture_properties(port: int) -> str:
+    # The stationary client waits for the search index. A slime in the flat
+    # world can kill it and drop the first-join guide before we count it.
+    return (
+        f"server-ip=127.0.0.1\nserver-port={port}\nonline-mode=false\nlevel-name=jeg-pinyin-fixture\n"
+        "level-type=minecraft:flat\ndifficulty=peaceful\ngenerate-structures=false\nspawn-protection=0\nmax-players=1\n"
+        "view-distance=2\nsimulation-distance=2\npause-when-empty-seconds=-1\n"
+        "enable-query=false\nenable-rcon=false\nallow-nether=false\n")
+
+
 def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[str, Path], version: str) -> dict:
     server = root / phase
     plugins = server / "plugins"
@@ -166,11 +176,7 @@ def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[st
     with socket.socket() as available:
         available.bind(("127.0.0.1", 0))
         port = available.getsockname()[1]
-    (server / "server.properties").write_text(
-        f"server-ip=127.0.0.1\nserver-port={port}\nonline-mode=false\nlevel-name=jeg-pinyin-fixture\n"
-        "level-type=minecraft:flat\ngenerate-structures=false\nspawn-protection=0\nmax-players=1\n"
-        "view-distance=2\nsimulation-distance=2\npause-when-empty-seconds=-1\n"
-        "enable-query=false\nenable-rcon=false\nallow-nether=false\n")
+    (server / "server.properties").write_text(fixture_properties(port))
     (plugins / "Slimefun").mkdir()
     (plugins / "Slimefun/config.yml").write_text("options:\n  auto-update: false\n  language: en\n  enable-translations: false\n")
     (plugins / "JustEnoughGuide").mkdir()
@@ -237,6 +243,8 @@ def run_phase(args: argparse.Namespace, root: Path, phase: str, sources: dict[st
             stop(client)
             stop(process)
     result = parse_result((server / "probe-result.txt").read_text())
+    # A failed native probe cannot produce a successful shutdown witness.
+    require(result.get("status") != "FAIL", f"Native probe failed in {phase}. See JEG_PINYIN_PROBE_FAIL in {server_log}")
     attempts = (server / "acquisition-attempts.txt").read_text().splitlines()
     cached_jars = [str(path.relative_to(server)) for path in (plugins / "JustEnoughGuide").rglob("*.jar")]
     armed = (server / "acquisition-blocker-armed.txt").read_text().strip() == "ARMED"
