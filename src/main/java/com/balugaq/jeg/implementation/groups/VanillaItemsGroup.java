@@ -148,6 +148,7 @@ public class VanillaItemsGroup extends BaseGroup<VanillaItemsGroup> {
     @Getter
     public static class VanillaItem extends SlimefunItem implements VanillaItemShade {
         private final ItemStack customIcon;
+        private static volatile boolean uppercaseIdsOnly;
 
         public VanillaItem(SlimefunItemStack item, ItemStack customIcon) {
             super(GroupSetup.vanillaItemsGroup, item, RecipeType.NULL, new ItemStack[0], customIcon);
@@ -156,12 +157,19 @@ public class VanillaItemsGroup extends BaseGroup<VanillaItemsGroup> {
 
         public static VanillaItem create(Material material) {
             ItemStack icon = new ItemStack(material);
-            try {
-                // against ID machine
-                return new VanillaItem(new SlimefunItemStack("αJEG_VANILLA_" + material.name(), icon.clone()), icon);
-            } catch (Exception ignored) {
-                return new VanillaItem(new SlimefunItemStack("JEG_VANILLA_" + material.name(), icon.clone()), icon);
+            // Some upstream registries allow the historical prefix. Legacy rejects it
+            // before registration. Learn only that specific rejection once per classloader.
+            if (!uppercaseIdsOnly) {
+                try {
+                    return new VanillaItem(new SlimefunItemStack("αJEG_VANILLA_" + material.name(), icon.clone()), icon);
+                } catch (Exception failure) {
+                    if (failure instanceof IllegalArgumentException
+                        && "Slimefun Item Ids must be uppercase! (e.g. 'MY_ITEM_ID')".equals(failure.getMessage())) {
+                        uppercaseIdsOnly = true;
+                    }
+                }
             }
+            return new VanillaItem(new SlimefunItemStack("JEG_VANILLA_" + material.name(), icon.clone()), icon);
         }
     }
 }

@@ -36,13 +36,11 @@ import org.jspecify.annotations.NullMarked;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * @author balugaq
@@ -130,47 +128,20 @@ public class ReplacementCardAdapter {
     }
 
     private static void adaptItem(SlimefunItem sf) {
-        ItemStack[] originArray = sf.getRecipe();
-        List<ItemStack> origin = Arrays.asList(originArray);
-
-        List<Map<ItemStack, ItemStack>> replacementMaps = new ArrayList<>();
-        replacementMaps.add(new HashMap<>());
-
-        for (ItemStack targetItem : origin) {
-            List<ItemStack> replacements = getReplacementCards(targetItem);
-            if (replacements == null) continue;
-            List<Map<ItemStack, ItemStack>> newMaps = new ArrayList<>();
-
-            for (Map<ItemStack, ItemStack> map : replacementMaps) {
-                for (ItemStack replacement : replacements) {
-                    Map<ItemStack, ItemStack> newMap = new HashMap<>(map);
-                    newMap.put(targetItem, replacement);
-                    newMaps.add(newMap);
-                }
-            }
-            replacementMaps.addAll(newMaps);
-            if (replacementMaps.size() > 128) {
-                break;
-            }
+        List<ItemStack[]> recipes = ReplacementRecipes.variants(sf.getRecipe(), ReplacementCardAdapter::getReplacementCards);
+        for (ItemStack[] recipe : recipes) {
+            adaptItem(sf, recipe);
         }
-
-        for (Map<ItemStack, ItemStack> replaceMap : replacementMaps) {
-            if (replaceMap.isEmpty()) continue;
-            List<ItemStack> newRecipe = origin.stream()
-                .map(item -> replaceMap.getOrDefault(item, item))
-                .collect(Collectors.toList());
-            adaptItem(sf, newRecipe);
-        }
-        Debug.debug("Added " + (replacementMaps.size() - 1) + " adaptional recipes for " + ItemStackHelper.getDisplayName(sf.getItem()));
+        Debug.debug("Added " + recipes.size() + " additional recipes for " + ItemStackHelper.getDisplayName(sf.getItem()));
     }
 
-    private static void adaptItem(SlimefunItem sf, List<ItemStack> resultList) {
+    private static void adaptItem(SlimefunItem sf, ItemStack[] recipe) {
         Set<SlimefunItem> adaptedItems = new HashSet<>();
         for (int retry = 0; retry < 128; retry++) {
             String newId = "JEG_" + sf.getId() + "_" + retry;
             if (SlimefunItem.getById(newId) != null) continue;
 
-            var newSf = new CompanionItem(GroupSetup.replacementCardsGroup, new SlimefunItemStack(newId, sf.getItem()), sf.getRecipeType(), resultList.toArray(new ItemStack[0]), sf.getRecipeOutput());
+            var newSf = new CompanionItem(GroupSetup.replacementCardsGroup, new SlimefunItemStack(newId, sf.getItem()), sf.getRecipeType(), recipe, sf.getRecipeOutput());
             boolean before = JustEnoughGuide.disableAutomaticallyLoadItems();
             newSf.register(JustEnoughGuide.getInstance());
             try {

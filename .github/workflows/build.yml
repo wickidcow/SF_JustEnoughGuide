@@ -23,6 +23,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Replacement card ordering and slot identity
+        run: |
+          mkdir -p build/card-test
+          javac --release 21 -Xlint:all -Werror -d build/card-test src/main/java/com/balugaq/jeg/implementation/items/ReplacementRecipes.java tests/ReplacementRecipesTest.java
+          java -cp build/card-test com.balugaq.jeg.implementation.items.ReplacementRecipesTest
+
       - name: Minecraft release-version parser regression
         run: |
           mkdir -p build/version-parser-test
