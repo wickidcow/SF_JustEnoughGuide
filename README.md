@@ -8,10 +8,10 @@ It keeps the familiar JEG experience while integrating the hardened guide, diagn
 
 Use the latest GitHub release from this repository.
 
-[Version 2.1.79](docs/releases/2.1.79.md) saves group tiers once per startup or reload and preserves custom names and ordering. Download the following JAR.
+[Version 2.1.80](docs/releases/2.1.80.md) reduces repeated work when loading vanilla guide entries and replacement card recipes. Download the following JAR.
 
 ```
-SF_JustEnoughGuide2.1.79.jar
+SF_JustEnoughGuide2.1.80.jar
 ```
 
 Check GitHub Releases for publication status; a source branch or CI artifact is not an official release. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle. See the [2.1.76 release notes](docs/releases/2.1.76.md) for the first-join guide ownership fix.

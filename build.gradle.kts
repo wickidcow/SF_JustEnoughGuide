@@ -28,7 +28,7 @@ plugins {
 }
 
 group = "io.github.balugaq"
-version = "2.1.79"
+version = "2.1.80"
 // 2.1.76: Keep first-join guide delivery owned by Slimefun core (issue #29).
 
 repositories {
