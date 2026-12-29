@@ -74,14 +74,15 @@ public interface VanillaRecipeCompletion extends ItemSource {
         session.setTarget(session.getBlock().getLocation());
         session.setTimes(times);
         if (!session.canStart()) {
-            if (reopenInventory) session.getPlayer().openInventory(session.getInventory());
             if (callback != null) callback.run();
             session.cancel();
             return;
         }
 
         RecipeCompletionUtils.completeRecipeWithGuide(session);
-        if (reopenInventory) session.getPlayer().openInventory(session.getInventory());
+        if (reopenInventory && DispenserFill.accessible(session)) {
+            session.getPlayer().openInventory(session.getInventory());
+        }
         if (callback != null) callback.run();
         session.complete();
     }

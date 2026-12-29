@@ -54,6 +54,14 @@ Slimefun Legacy keeps those safety services in core even when its former native 
 
 Slimefun core also owns `guide.receive-on-first-join`. JEG keeps core's join and right-click listeners registered and supplies no second first-join giveaway. Core's existing world, first-join and inventory rules continue to apply.
 
+## Using the Recipe Completion Guide in a dispenser
+
+On the development branch, open a dispenser and click the Recipe Completion Guide in your inventory. Select the recipe to fill the missing slots. A bulk request fills as many complete sets as fit, up to 64. A pickaxe or filled bucket limits the grid to one set. Activate the machine yourself after checking its inputs.
+
+For the SimpleMaterialGenerators Cobblestone Generator, put the dispenser below a crafting table. The top and bottom rows each need three smooth stone blocks. The middle row takes a lava bucket, a fresh iron pickaxe and a water bucket in that order. When Slimefun Legacy recognizes a freshly crafted ValhallaMMO pickaxe, the guide moves that exact tool. It prefers a matching plain pickaxe if both are available.
+
+This dispenser action uses your inventory and offhand. It leaves armor, nearby containers, backpacks and storage networks alone. Clear incompatible items or supply missing ingredients before retrying. The separate machine input buttons continue to use their existing providers.
+
 ## Migration
 
 On a fresh JEG install, compatible settings can be imported from:
