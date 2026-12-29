@@ -23,6 +23,7 @@ import com.balugaq.jeg.api.recipe_complete.RecipeCompleteSession;
 import com.balugaq.jeg.api.recipe_complete.source.ConsumeResult;
 import com.balugaq.jeg.api.recipe_complete.source.ContainerConsumer;
 import com.balugaq.jeg.api.recipe_complete.source.ContainerInteractor;
+import com.balugaq.jeg.api.recipe_complete.source.DispenserFill;
 import com.balugaq.jeg.api.recipe_complete.source.RecipeCompleteProvider;
 import com.balugaq.jeg.api.recipe_complete.source.ItemSource;
 import com.balugaq.jeg.implementation.option.NoticeMissingMaterialGuideOption;
@@ -508,6 +509,7 @@ public class RecipeCompletionUtils {
     @CanIgnoreReturnValue
     public static boolean completeRecipeWithGuide(RecipeCompleteSession session) {
         BlockMenu blockMenu = session.getMenu();
+        if (blockMenu == null) return DispenserFill.complete(session);
         boolean unordered = session.isUnordered();
         int[] ingredientSlots = session.getIngredientSlots();
         return ItemSource.completeRecipeWithGuide(session, ContainerInteractor.slimefun(blockMenu, unordered, ingredientSlots));
