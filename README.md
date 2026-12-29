@@ -8,10 +8,10 @@ It keeps the familiar JEG experience while integrating the hardened guide, diagn
 
 Use the latest GitHub release from this repository.
 
-[Version 2.1.80](docs/releases/2.1.80.md) reduces repeated work when loading vanilla guide entries and replacement card recipes. Download the following JAR.
+[Version 2.1.81](docs/releases/2.1.81.md) fills dispenser recipes with the actual ingredients from your inventory, including fresh ValhallaMMO tools recognized by Slimefun Legacy. Download the following JAR.
 
 ```
-SF_JustEnoughGuide2.1.80.jar
+SF_JustEnoughGuide2.1.81.jar
 ```
 
 Check GitHub Releases for publication status; a source branch or CI artifact is not an official release. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle. See the [2.1.76 release notes](docs/releases/2.1.76.md) for the first-join guide ownership fix.
@@ -56,7 +56,7 @@ Slimefun core also owns `guide.receive-on-first-join`. JEG keeps core's join and
 
 ## Using the Recipe Completion Guide in a dispenser
 
-On the development branch, open a dispenser and click the Recipe Completion Guide in your inventory. Select the recipe to fill the missing slots. A bulk request fills as many complete sets as fit, up to 64. A pickaxe or filled bucket limits the grid to one set. Activate the machine yourself after checking its inputs.
+Open a dispenser and click the Recipe Completion Guide in your inventory. Select the recipe to fill the missing slots. A bulk request fills as many complete sets as fit, up to 64. A pickaxe or filled bucket limits the grid to one set. Activate the machine yourself after checking its inputs.
 
 For the SimpleMaterialGenerators Cobblestone Generator, put the dispenser below a crafting table. The top and bottom rows each need three smooth stone blocks. The middle row takes a lava bucket, a fresh iron pickaxe and a water bucket in that order. When Slimefun Legacy recognizes a freshly crafted ValhallaMMO pickaxe, the guide moves that exact tool. It prefers a matching plain pickaxe if both are available.
 
