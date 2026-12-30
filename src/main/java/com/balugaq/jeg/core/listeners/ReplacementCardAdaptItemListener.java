@@ -62,15 +62,20 @@ public class ReplacementCardAdaptItemListener implements Listener {
 
     @SuppressWarnings("unused")
     public void preprocessEvent(Cancellable event, CommandSender sender, String command) {
-        if (command.startsWith("sf banitem") || command.startsWith("slimefun banitem")) {
+        if (event.isCancelled()) return;
+        if (matches(command, "sf banitem") || matches(command, "slimefun banitem")) {
             banitem(sender, command);
-        } else if (command.startsWith("sf unbanitem") || command.startsWith("slimefun unbanitem")) {
+        } else if (matches(command, "sf unbanitem") || matches(command, "slimefun unbanitem")) {
             unbanitem(sender, command);
         }
     }
 
+    private static boolean matches(String command, String name) {
+        return command.equals(name) || command.startsWith(name + " ");
+    }
+
     private void sendNotice(CommandSender sender, String command) {
-        sender.sendMessage(ChatColors.color("&e[JustEnoughGuide] JustEnoughGuide 已接管 " + command + " 指令的执行。如出现 bug，请反馈至 https://github.com/balugaq/JustEnoughGuide"));
+        sender.sendMessage(ChatColors.color("&e[JustEnoughGuide] " + command + " also updates replacement card recipes."));
     }
 
     public void unbanitem(CommandSender sender, String command) {
@@ -113,7 +118,7 @@ public class ReplacementCardAdaptItemListener implements Listener {
                     sender,
                     "messages.invalid-item",
                     true,
-                    msg -> msg.replace("%item%", args[1]));
+                    msg -> msg.replace("%item%", args[2]));
                 return;
             }
             unbanitem(sender, item);
@@ -162,7 +167,7 @@ public class ReplacementCardAdaptItemListener implements Listener {
                     sender,
                     "messages.invalid-item",
                     true,
-                    msg -> msg.replace("%item%", args[1]));
+                    msg -> msg.replace("%item%", args[2]));
                 return;
             }
             banitem(sender, item);
@@ -171,155 +176,71 @@ public class ReplacementCardAdaptItemListener implements Listener {
         }
     }
 
-    public void unbanitem(SlimefunItem slimefunItem) {
-        slimefunItem.enable();
-        Slimefun.getItemCfg().setValue(slimefunItem.getId() + ".enabled", true);
+    public void unbanitem(SlimefunItem item) {
+        changeItem(item, true);
         Slimefun.getItemCfg().save();
     }
 
-    public void banitem(SlimefunItem slimefunItem) {
-        slimefunItem.disable();
-        Slimefun.getItemCfg().setValue(slimefunItem.getId() + ".enabled", false);
+    public void banitem(SlimefunItem item) {
+        changeItem(item, false);
         Slimefun.getItemCfg().save();
+    }
+
+    private static void changeItem(SlimefunItem item, boolean enable) {
+        if (enable) {
+            item.enable();
+        } else {
+            item.disable();
+        }
+        Slimefun.getItemCfg().setValue(item.getId() + ".enabled", enable);
     }
 
     public void unbanitem(CommandSender sender, SlimefunItem item) {
-        String formattedName = item.getItemName() + " &r&c(" + item.getId() + ")";
-        Set<SlimefunItem> items = ReplacementCardAdapter.getAdaptedItems(item);
-
-        int count = 0;
-        if (items != null) {
-            for (SlimefunItem sf2 : items) {
-                if (sf2.isDisabled()) {
-                    unbanitem(sf2);
-                    if (PaperLib.isPaper()) {
-                        sender.sendMessage(Component.text().color(NamedTextColor.GREEN)
-                            .append(Component.text("[JustEnoughGuide] 已解禁配方补全伴生物品 "))
-                            .append(ClipboardUtil.makeComponentPaper(
-                                Component.text(sf2.getId()),
-                                sf2.getId()
-                            ))
-                            .append(Component.text(".")
-                            ));
-                    } else {
-                        sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已解禁配方补全伴生物品 " + sf2.getId() + "."));
-                    }
-                    count++;
-                }
-            }
-        }
-
-        if (count != 0) {
-            sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已解禁 " + count + " 个配方补全伴生物品."));
-        } else {
-            if (items != null) {
-                sender.sendMessage(ChatColors.color("&c[JustEnoughGuide] " + items.size() + " 个配方补全伴生物品均已是解禁状态."));
-            }
-        }
-
-        if (!item.isDisabled()) {
-            if (PaperLib.isPaper()) {
-                sender.sendMessage(Component.text().color(NamedTextColor.GREEN).append(Component.text("[JustEnoughGuide] 物品 "))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(item.getItemName()),
-                        ChatColor.stripColor(item.getItemName())
-                    ))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(" (" + item.getId() + ") "),
-                        item.getId()
-                    ))
-                    .append(Component.text(" 已是解禁状态."))
-                );
-            } else {
-                sender.sendMessage(ChatColors.color("&c[JustEnoughGuide] 物品 " + formattedName + " 已是解禁状态."));
-            }
-        } else {
-            unbanitem(item);
-            if (PaperLib.isPaper()) {
-                sender.sendMessage(Component.text().color(NamedTextColor.GREEN).append(Component.text("[JustEnoughGuide] 已解禁物品 "))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(item.getItemName()),
-                        ChatColor.stripColor(item.getItemName())
-                    ))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(" (" + item.getId() + ") "),
-                        item.getId()
-                    ))
-                    .append(Component.text("."))
-                );
-            } else {
-                sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已解禁物品 " + formattedName + "."));
-            }
-        }
+        changeGroup(sender, item, true);
     }
 
     public void banitem(CommandSender sender, SlimefunItem item) {
-        String formattedName = item.getItemName() + " &r&c(" + item.getId() + ")";
-        Set<SlimefunItem> items = ReplacementCardAdapter.getAdaptedItems(item);
+        changeGroup(sender, item, false);
+    }
 
-        int count = 0;
-        if (items != null) {
-            for (SlimefunItem sf2 : items) {
-                if (!sf2.isDisabled()) {
-                    banitem(sf2);
-                    if (PaperLib.isPaper()) {
-                        sender.sendMessage(Component.text().color(NamedTextColor.GREEN)
-                            .append(Component.text("[JustEnoughGuide] 已禁用配方补全伴生物品 "))
-                            .append(ClipboardUtil.makeComponentPaper(
-                                Component.text(sf2.getId()),
-                                sf2.getId()
-                            ))
-                            .append(Component.text("."))
-                        );
-                    } else {
-                        sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已禁用配方补全伴生物品 " + sf2.getId() + "."));
-                    }
-                    count++;
+    private static void changeGroup(CommandSender sender, SlimefunItem item, boolean enable) {
+        Set<SlimefunItem> companions = ReplacementCardAdapter.getAdaptedItems(item);
+        // A source can have 128 variants. Persist the command once, including
+        // successful changes made before a provider fails.
+        int changed = 0;
+        boolean changeSource = item.isDisabled() == enable;
+        boolean dirty = false;
+        try {
+            if (companions != null) {
+                for (SlimefunItem companion : companions) {
+                    if (companion.equals(item) || companion.isDisabled() != enable) continue;
+                    changeItem(companion, enable);
+                    dirty = true;
+                    changed++;
                 }
             }
+            if (changeSource) {
+                changeItem(item, enable);
+                dirty = true;
+            }
+        } finally {
+            if (dirty) Slimefun.getItemCfg().save();
         }
 
-        if (count != 0) {
-            sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已禁用 " + count + " 个配方补全伴生物品."));
+        String state = enable ? "enabled" : "disabled";
+        String result = (changeSource ? " is now " : " is already ") + state + ".";
+        if (PaperLib.isPaper()) {
+            sender.sendMessage(Component.text("[JustEnoughGuide] ", NamedTextColor.GREEN)
+                .append(ClipboardUtil.makeComponentPaper(
+                    Component.text(item.getItemName()), ChatColor.stripColor(item.getItemName())))
+                .append(ClipboardUtil.makeComponentPaper(Component.text(" (" + item.getId() + ")"), item.getId()))
+                .append(Component.text(result)));
         } else {
-            if (items != null) {
-                sender.sendMessage(ChatColors.color("&c[JustEnoughGuide] " + items.size() + " 个配方补全伴生物品均已是禁用状态."));
-            }
+            sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] " + item.getItemName() + " &r&c(" + item.getId() + ")" + result));
         }
-
-        if (item.isDisabled()) {
-            if (PaperLib.isPaper()) {
-                sender.sendMessage(Component.text().color(NamedTextColor.RED).append(Component.text("[JustEnoughGuide] 物品 "))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(item.getItemName()),
-                        ChatColor.stripColor(item.getItemName())
-                    ))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(" (" + item.getId() + ") "),
-                        item.getId()
-                    ))
-                    .append(Component.text(" 已经是禁用状态."))
-                );
-            } else {
-                sender.sendMessage(ChatColors.color("&c[JustEnoughGuide] 物品 " + formattedName + " 已经是禁用状态."));
-            }
-        } else {
-            banitem(item);
-            if (PaperLib.isPaper()) {
-                sender.sendMessage(Component.text().color(NamedTextColor.GREEN).append(Component.text("[JustEnoughGuide] 已禁用物品 "))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(item.getItemName()),
-                        ChatColor.stripColor(item.getItemName())
-                    ))
-                    .append(ClipboardUtil.makeComponentPaper(
-                        Component.text(" (" + item.getId() + ") "),
-                        item.getId()
-                    ))
-                    .append(Component.text("."))
-                );
-            } else {
-                sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] 已禁用物品 " + formattedName + "."));
-            }
+        if (changed > 0) {
+            String noun = changed == 1 ? "recipe" : "recipes";
+            sender.sendMessage(ChatColors.color("&a[JustEnoughGuide] " + changed + " replacement card " + noun + " " + state + "."));
         }
     }
 
