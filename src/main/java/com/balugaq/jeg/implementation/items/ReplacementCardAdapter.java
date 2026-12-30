@@ -37,7 +37,6 @@ import org.jspecify.annotations.NullMarked;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -104,7 +103,7 @@ public class ReplacementCardAdapter {
             }
         }
 
-        if (!JustEnoughGuide.getConfigManager().isAdaptReplacementCards()) {
+        if (REPLACEMENT_CARDS.isEmpty() || !JustEnoughGuide.getConfigManager().isAdaptReplacementCards()) {
             return;
         }
 
@@ -129,39 +128,36 @@ public class ReplacementCardAdapter {
 
     private static void adaptItem(SlimefunItem sf) {
         List<ItemStack[]> recipes = ReplacementRecipes.variants(sf.getRecipe(), ReplacementCardAdapter::getReplacementCards);
-        for (ItemStack[] recipe : recipes) {
-            adaptItem(sf, recipe);
+        int added = ReplacementRecipes.register(sf, sf.getId(), recipes, SlimefunItem::getById,
+            (id, recipe) -> registerCompanion(sf, id, recipe), ADAPTED_ITEMS);
+        if (JustEnoughGuide.getConfigManager().isDebug()) {
+            Debug.debug("Added " + added + " additional recipes for " + ItemStackHelper.getDisplayName(sf.getItem()));
         }
-        Debug.debug("Added " + recipes.size() + " additional recipes for " + ItemStackHelper.getDisplayName(sf.getItem()));
     }
 
-    private static void adaptItem(SlimefunItem sf, ItemStack[] recipe) {
-        Set<SlimefunItem> adaptedItems = new HashSet<>();
-        for (int retry = 0; retry < 128; retry++) {
-            String newId = "JEG_" + sf.getId() + "_" + retry;
-            if (SlimefunItem.getById(newId) != null) continue;
-
-            var newSf = new CompanionItem(GroupSetup.replacementCardsGroup, new SlimefunItemStack(newId, sf.getItem()), sf.getRecipeType(), recipe, sf.getRecipeOutput());
-            boolean before = JustEnoughGuide.disableAutomaticallyLoadItems();
-            newSf.register(JustEnoughGuide.getInstance());
+    private static SlimefunItem registerCompanion(SlimefunItem sf, String id, ItemStack[] recipe) {
+        var companion = new CompanionItem(GroupSetup.replacementCardsGroup, new SlimefunItemStack(id, sf.getItem()),
+            sf.getRecipeType(), recipe, sf.getRecipeOutput());
+        boolean before = JustEnoughGuide.disableAutomaticallyLoadItems();
+        try {
+            companion.register(JustEnoughGuide.getInstance());
             try {
-                newSf.load();
+                companion.load();
             } catch (IllegalStateException ex) {
-                if (ex.getMessage().equals("Asynchronous Recipe Add!")) {
-                    JustEnoughGuide.runAsync(newSf::load);
+                if ("Asynchronous Recipe Add!".equals(ex.getMessage())) {
+                    JustEnoughGuide.runLater(companion::load, 1L);
+                } else {
+                    Debug.debug("Could not load replacement recipe " + id + " (" + ex + ")");
                 }
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                Debug.debug("Could not load replacement recipe " + id + " (" + ex + ")");
             }
-            if (newSf.getItemGroup() instanceof FlexItemGroup) {
-                newSf.setHidden(true);
+            if (companion.getItemGroup() instanceof FlexItemGroup) {
+                companion.setHidden(true);
             }
+            return companion;
+        } finally {
             JustEnoughGuide.setAutomaticallyLoadItems(before);
-            adaptedItems.add(newSf);
-            ADAPTED_ITEMS.put(sf, adaptedItems);
-            for (SlimefunItem sfi : adaptedItems) {
-                ADAPTED_ITEMS.put(sfi, adaptedItems);
-            }
-            return;
         }
     }
 
