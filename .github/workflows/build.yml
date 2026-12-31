@@ -274,6 +274,7 @@ jobs:
           set -euo pipefail
           JAR=build/libs/SF_JustEnoughGuide${{ steps.version.outputs.version }}.jar
           test -s "$JAR"
+          java -cp "$JAR" scripts/VerifyPalette.java
           jar tf "$JAR" >/dev/null
           jar tf "$JAR" | grep -Fq 'com/balugaq/jeg/libraries/libby/LibraryManager.class'
           if jar tf "$JAR" | grep -Fq 'net/byteflux/libby/LibraryManager.class'; then
