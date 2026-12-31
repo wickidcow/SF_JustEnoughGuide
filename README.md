@@ -8,10 +8,10 @@ It keeps the familiar JEG experience while integrating the hardened guide, diagn
 
 Use the latest GitHub release from this repository.
 
-[Version 2.1.81](docs/releases/2.1.81.md) fills dispenser recipes with the actual ingredients from your inventory, including fresh ValhallaMMO tools recognized by Slimefun Legacy. Download the following JAR.
+[Version 2.1.82](docs/releases/2.1.82.md) keeps all replacement card recipes available in the guide and reduces startup work when matching colors. Download the following JAR.
 
 ```
-SF_JustEnoughGuide2.1.81.jar
+SF_JustEnoughGuide2.1.82.jar
 ```
 
 Check GitHub Releases for publication status; a source branch or CI artifact is not an official release. The canonical raw release JAR uses the same filename as the maintained Slimefun addon bundle. See the [2.1.76 release notes](docs/releases/2.1.76.md) for the first-join guide ownership fix.
