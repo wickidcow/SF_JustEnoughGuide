@@ -48,8 +48,27 @@ public final class ReplacementRecipesTest {
         if (extra != 0 || index.get("source").size() != count) throw new AssertionError("Changed occupied registry");
     }
 
+    private static void checkRepeatedSlots() {
+        Ingredient water = new Ingredient(1, 1, 0);
+        Ingredient lava = new Ingredient(2, 1, 0);
+        Ingredient waterCard = new Ingredient(3, 1, 0);
+        Ingredient lavaCard = new Ingredient(4, 1, 0);
+        Ingredient[] grid = {water, null, water, lava};
+        var variants = ReplacementRecipes.variants(grid, item -> List.of(item == water ? waterCard : lavaCard));
+        if (variants.size() != 7) throw new AssertionError("Repeated slots changed the companion IDs");
+        for (int i = 0; i < variants.size(); i++) {
+            var variant = variants.get(i);
+            Ingredient first = i == 3 ? water : waterCard;
+            if (variant[0] != first || variant[1] != null || variant[2] != first || variant[3] != (i < 3 ? lava : lavaCard)) {
+                throw new AssertionError("Replacement slots leaked across ingredients at " + i);
+            }
+        }
+        if (grid[0] != water || grid[2] != water || grid[3] != lava) throw new AssertionError("Modified original");
+    }
+
     public static void main(String[] args) {
         checkRegistration();
+        checkRepeatedSlots();
         Ingredient bucket = new Ingredient(1, 1, 0);
         Ingredient card = new Ingredient(2, 1, 0);
         Ingredient[] slots = {bucket, new Ingredient(1, 1, 0), new Ingredient(1, 1, 91), new Ingredient(1, 2, 0), null};

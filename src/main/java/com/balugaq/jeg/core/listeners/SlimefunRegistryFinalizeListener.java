@@ -20,6 +20,7 @@ package com.balugaq.jeg.core.listeners;
 import io.github.thebusybiscuit.slimefun4.api.events.SlimefunItemRegistryFinalizedEvent;
 import lombok.Getter;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
 import java.util.ArrayList;
@@ -41,7 +42,9 @@ public class SlimefunRegistryFinalizeListener implements Listener {
         tasks.clear();
     }
 
-    @EventHandler
+    // Publish companion recipes before NORMAL listeners such as MagicExpansion take
+    // their one-time snapshots, regardless of the order the server enabled the plugins.
+    @EventHandler(priority = EventPriority.LOW)
     public void onRegistryFinalized(SlimefunItemRegistryFinalizedEvent event) {
         tasks.forEach(Runnable::run);
         clearTasks();

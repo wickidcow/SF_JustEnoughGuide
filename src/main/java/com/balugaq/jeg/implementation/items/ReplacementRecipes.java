@@ -44,6 +44,7 @@ final class ReplacementRecipes {
     static <T> List<T[]> variants(T[] original, Function<T, List<T>> alternatives) {
         List<T[]> recipes = new ArrayList<>();
         recipes.add(original);
+        int[] slots = new int[original.length];
         for (T target : original) {
             if (target == null) continue;
             List<T> cards = alternatives.apply(target);
@@ -51,10 +52,10 @@ final class ReplacementRecipes {
 
             // A replacement applies to all equal original slots. Compare against the
             // original even if an earlier card happens to equal the next target.
-            int[] slots = new int[original.length];
             int count = 0;
             for (int slot = 0; slot < original.length; slot++) {
-                if (target.equals(original[slot])) slots[count++] = slot;
+                T ingredient = original[slot];
+                if (target == ingredient || (ingredient != null && target.equals(ingredient))) slots[count++] = slot;
             }
 
             int previousSize = recipes.size();
