@@ -107,27 +107,36 @@ public class ReplacementCardAdapter {
             return;
         }
 
+        var config = JustEnoughGuide.getConfigManager();
+        var excludedItems = config.getNoReplacementCardCompanionItemIds();
+        var excludedAddons = config.getNoAutoAddRecipeCompleteAddons();
+        // Registering a companion extends the live registry. Only visit the original sources.
         for (SlimefunItem sf : new ArrayList<>(Slimefun.getRegistry().getEnabledSlimefunItems())) {
-            if (JustEnoughGuide.getConfigManager().getNoReplacementCardCompanionItemIds().contains(sf.getId())
-                || JustEnoughGuide.getConfigManager().getNoAutoAddRecipeCompleteAddons().contains(sf.getAddon().getName())) {
+            if ((!excludedItems.isEmpty() && excludedItems.contains(sf.getId()))
+                || (!excludedAddons.isEmpty() && excludedAddons.contains(sf.getAddon().getName()))) {
                 continue;
             }
 
-            for (ItemStack item : sf.getRecipe()) {
-                if (item != null
-                    && item.getType() != Material.AIR
-                    && item.getMaxStackSize() == 1
-                    && !sf.getRecipeType().getKey().getNamespace().equals("logitech")
-                    && getReplacementCards(item) != null) {
-                    adaptItem(sf);
+            ItemStack[] recipe = sf.getRecipe();
+            for (ItemStack item : recipe) {
+                if (item == null || item.getType() == Material.AIR || item.getMaxStackSize() != 1) {
+                    continue;
+                }
+                if (sf.getRecipeType().getKey().getNamespace().equals("logitech")) {
+                    break;
+                }
+                List<ItemStack> cards = getReplacementCards(item);
+                if (cards != null) {
+                    adaptItem(sf, recipe, item, cards);
                     break;
                 }
             }
         }
     }
 
-    private static void adaptItem(SlimefunItem sf) {
-        List<ItemStack[]> recipes = ReplacementRecipes.variants(sf.getRecipe(), ReplacementCardAdapter::getReplacementCards);
+    private static void adaptItem(SlimefunItem sf, ItemStack[] original, ItemStack first, List<ItemStack> cards) {
+        List<ItemStack[]> recipes = ReplacementRecipes.variants(original,
+            item -> item == first ? cards : getReplacementCards(item));
         int added = ReplacementRecipes.register(sf, sf.getId(), recipes, SlimefunItem::getById,
             (id, recipe) -> registerCompanion(sf, id, recipe), ADAPTED_ITEMS);
         if (JustEnoughGuide.getConfigManager().isDebug()) {
@@ -195,8 +204,7 @@ public class ReplacementCardAdapter {
     }
 
     public static void addCard(String itemId, ItemStack item) {
-        REPLACEMENT_CARDS.computeIfAbsent(itemId, k -> new ArrayList<>());
-        REPLACEMENT_CARDS.get(itemId).add(item);
+        REPLACEMENT_CARDS.computeIfAbsent(itemId, k -> new ArrayList<>()).add(item);
     }
 
     @Nullable
